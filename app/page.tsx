@@ -2,12 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import styles from "./home-hero.module.css";
 import HomeHeroShader from "./home-hero-shader";
+import { buildWhatsAppUrl, resolveWhatsAppNumber } from "@/lib/whatsapp";
 
-// Verified business number in international digits (no + or spaces).
-const businessWhatsAppNumber = "2347066814272";
 const tailoringMessage = "Hello, I’m interested in having an outfit made. I’d like to ask about tailoring options.";
-const tailoringWhatsAppUrl = /^[1-9]\d{7,14}$/.test(businessWhatsAppNumber)
-  ? `https://wa.me/${businessWhatsAppNumber}?text=${encodeURIComponent(tailoringMessage)}`
+const businessWhatsAppNumber = resolveWhatsAppNumber();
+const tailoringWhatsAppUrl = businessWhatsAppNumber
+  ? buildWhatsAppUrl(businessWhatsAppNumber, tailoringMessage)
   : null;
 
 export default function HomePage() {

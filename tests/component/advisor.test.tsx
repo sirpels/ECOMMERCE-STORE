@@ -2,8 +2,14 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdvisorChat from "../../app/advisor/advisor-chat";
+import CatalogueMatchResult, { type CatalogueMatchPart } from "../../app/advisor/catalogue-match-result";
 import FabricGuidanceResult, { type FabricGuidancePart } from "../../app/advisor/fabric-guidance-result";
 import { FABRIC_GUIDANCE_DISCLAIMER } from "../../lib/ai/fabric-guidance";
+import {
+  CATALOGUE_RECOMMENDATION_DISCLAIMER,
+  type CatalogueLookupOutput,
+} from "../../lib/ai/catalogue-recommendations";
+import { getProduct } from "../../lib/catalogue/data";
 import type { AdvisorMessage } from "../../lib/ai/messages";
 
 type FinishEvent = {
@@ -49,6 +55,25 @@ const output = {
 };
 const toolBase = { type: "tool-findFabricGuidance", toolCallId: "test-call" } as const;
 const toolPart = (part: Record<string, unknown>) => ({ ...toolBase, ...part }) as FabricGuidancePart;
+const catalogueProduct = getProduct("mrw-01");
+if (!catalogueProduct) throw new Error("Expected the Classic Senator Set test fixture.");
+const catalogueOutput: CatalogueLookupOutput = {
+  kind: "catalogue-search-results",
+  query: "Classic Senator Set",
+  status: "matches",
+  matches: [{
+    id: catalogueProduct.id,
+    name: catalogueProduct.name,
+    category: catalogueProduct.category,
+    description: catalogueProduct.description,
+    colours: [...catalogueProduct.colours],
+    material: "Model-generated material must not be used.",
+  }],
+  source: "catalogue-data",
+  disclaimer: CATALOGUE_RECOMMENDATION_DISCLAIMER,
+};
+const catalogueToolBase = { type: "tool-findCatalogueProducts", toolCallId: "catalogue-test-call" } as const;
+const catalogueToolPart = (part: Record<string, unknown>) => ({ ...catalogueToolBase, ...part }) as CatalogueMatchPart;
 const message = (id: string, role: "user" | "assistant", text: string): AdvisorMessage => ({
   id, role, parts: [{ type: "text", text }],
 });
@@ -71,6 +96,7 @@ describe("Advisor conversation and composer", () => {
     render(<AdvisorChat />);
     expect(within(screen.getByRole("article", { name: "Your message" })).getByText("Which fabric is breathable?")).toBeVisible();
     expect(within(screen.getByRole("article", { name: "Advisor response" })).getByText("Consider a cotton woven.")).toBeVisible();
+    expect(within(screen.getByRole("article", { name: "Advisor response" })).getByText("Advisor guidance · not catalogue data")).toBeVisible();
   });
 
   it("shows a pending response and an accessible Stop action", () => {
@@ -209,6 +235,201 @@ describe("Advisor conversation and composer", () => {
     const response = screen.getByRole("article", { name: "Advisor response" });
     expect(within(response).getByRole("region", { name: "Fabric Match results" })).toBeVisible();
     expect(within(response).getByRole("heading", { name: "Light- to medium-weight cotton wovens" })).toBeVisible();
+  });
+
+  it("counts a completed catalogue-only result as an answered turn", () => {
+    const userMessage = message("u1", "user", "Find a senator set.");
+    const assistantMessage: AdvisorMessage = {
+      id: "a1",
+      role: "assistant",
+      parts: [catalogueToolPart({ state: "output-available", input: { query: "Classic Senator Set" }, output: catalogueOutput })],
+    };
+    chat.messages = [userMessage, assistantMessage];
+    chat.status = "streaming";
+    const view = render(<AdvisorChat />);
+    chat.status = "ready";
+    act(() => chat.onFinish?.({
+      message: assistantMessage,
+      messages: chat.messages,
+      isAbort: false,
+      isError: false,
+      finishReason: "stop",
+    }));
+    view.rerender(<AdvisorChat />);
+    expect(screen.queryByRole("alert", { name: "Advisor response issue" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Catalogue matches" })).toBeVisible();
+  });
+
+  it("hides unrestricted text and announcements when catalogue matches exist", () => {
+    vi.useFakeTimers();
+    const userMessage = message("u1", "user", "Find a senator set.");
+    const unsupportedClaim = "Invented Agbada costs NGN 5000 and is in stock.";
+    const assistantMessage: AdvisorMessage = {
+      id: "a1",
+      role: "assistant",
+      parts: [
+        catalogueToolPart({ state: "output-available", input: { query: "Classic Senator Set" }, output: catalogueOutput }),
+        { type: "text", text: unsupportedClaim },
+      ],
+    };
+    chat.messages = [userMessage, assistantMessage];
+    chat.status = "streaming";
+    render(<AdvisorChat />);
+    expect(screen.getByRole("region", { name: "Catalogue matches" })).toBeVisible();
+    expect(screen.queryByText(unsupportedClaim)).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.getByTestId("answer-announcement")).toHaveTextContent("");
+  });
+
+  it("keeps text hidden while lookup is pending, then labels it for a no-match", () => {
+    vi.useFakeTimers();
+    const userMessage = message("u1", "user", "Suggest an outfit.");
+    const inspiration = "A flowing silhouette may suit the occasion.";
+    const moreInspiration = "Consider softer layers for comfort.";
+    const pending: AdvisorMessage = {
+      id: "a1",
+      role: "assistant",
+      parts: [
+        catalogueToolPart({ state: "input-available", input: { query: "flowing outfit" } }),
+        { type: "text", text: inspiration },
+      ],
+    };
+    chat.messages = [userMessage, pending];
+    chat.status = "streaming";
+    const view = render(<AdvisorChat />);
+    expect(screen.queryByText(inspiration)).not.toBeInTheDocument();
+
+    const noMatch: AdvisorMessage = {
+      ...pending,
+      parts: [
+        catalogueToolPart({
+          state: "output-available",
+          input: { query: "flowing outfit" },
+          output: { ...catalogueOutput, query: "flowing outfit", status: "no-match", matches: [] },
+        }),
+        { type: "text", text: inspiration },
+      ],
+    };
+    chat.messages = [userMessage, noMatch];
+    view.rerender(<AdvisorChat />);
+    expect(screen.getByText("General fashion inspiration — not catalogue products")).toBeVisible();
+    expect(screen.getByText(inspiration)).toBeVisible();
+    const announcement = screen.getByTestId("answer-announcement");
+    expect(announcement).toHaveAttribute("aria-live", "polite");
+    expect(announcement).toHaveAttribute("aria-atomic", "true");
+    act(() => vi.advanceTimersByTime(1500));
+    expect(announcement).toHaveTextContent(`General fashion inspiration — not catalogue products. ${inspiration}`);
+
+    chat.messages = [userMessage, {
+      ...noMatch,
+      parts: [
+        noMatch.parts[0],
+        { type: "text", text: `${inspiration} ${moreInspiration}` },
+      ],
+    }];
+    view.rerender(<AdvisorChat />);
+    act(() => vi.advanceTimersByTime(1500));
+    expect(announcement).toHaveTextContent(`General fashion inspiration — not catalogue products. ${moreInspiration}`);
+  });
+
+  it("shows a safe catalogue error and suppresses replacement recommendations", () => {
+    vi.useFakeTimers();
+    const userMessage = message("u1", "user", "Find a bag.");
+    const unsupportedClaim = "Try our imaginary bag; it is available today for NGN 12000.";
+    const assistantMessage: AdvisorMessage = {
+      id: "a1",
+      role: "assistant",
+      parts: [
+        catalogueToolPart({
+          state: "output-error",
+          input: { query: "handbag" },
+          errorText: "PRIVATE_LOOKUP_FAILURE",
+        }),
+        { type: "text", text: unsupportedClaim },
+      ],
+    };
+    chat.messages = [userMessage, assistantMessage];
+    chat.status = "streaming";
+    render(<AdvisorChat />);
+    expect(screen.getByRole("alert", { name: "Catalogue lookup error" })).toHaveTextContent("Catalogue matches couldn't be loaded. Please try again.");
+    expect(screen.queryByText(unsupportedClaim)).not.toBeInTheDocument();
+    expect(screen.queryByText("PRIVATE_LOOKUP_FAILURE")).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.getByTestId("answer-announcement")).toHaveTextContent("");
+  });
+
+  it("marks a stopped catalogue lookup as stopped in the conversation", async () => {
+    const user = userEvent.setup();
+    const userMessage = message("u1", "user", "Find a senator set.");
+    const assistantMessage: AdvisorMessage = {
+      id: "a1",
+      role: "assistant",
+      parts: [catalogueToolPart({ state: "input-available", input: { query: "Classic Senator Set" } })],
+    };
+    chat.messages = [userMessage, assistantMessage];
+    chat.status = "streaming";
+    const view = render(<AdvisorChat />);
+    expect(screen.getByRole("region", { name: "Catalogue lookup" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    expect(chat.stop).toHaveBeenCalledOnce();
+    chat.status = "ready";
+    act(() => chat.onFinish?.({
+      message: assistantMessage,
+      messages: chat.messages,
+      isAbort: true,
+      isError: false,
+      finishReason: undefined,
+    }));
+    view.rerender(<AdvisorChat />);
+    expect(screen.getByRole("heading", { name: /Catalogue lookup · Stopped/ })).toBeVisible();
+    expect(within(screen.getByRole("region", { name: "Catalogue lookup" })).getByRole("status")).toHaveTextContent("Lookup stopped.");
+    expect(screen.queryByText(/Checking the approved catalogue data/)).not.toBeInTheDocument();
+  });
+
+  it("renders canonical catalogue data and a product-id-derived link", () => {
+    render(<CatalogueMatchResult part={catalogueToolPart({
+      state: "output-available",
+      input: { query: "Classic Senator Set" },
+      output: { ...catalogueOutput, matches: [{ ...catalogueOutput.matches[0], name: "Forged model name" }] },
+    })} active={false} />);
+    const region = screen.getByRole("region", { name: "Catalogue matches" });
+    expect(within(region).getByRole("heading", { name: catalogueProduct.name })).toBeVisible();
+    expect(within(region).getByText(catalogueProduct.description)).toBeVisible();
+    expect(within(region).queryByText("Forged model name")).not.toBeInTheDocument();
+    expect(within(region).getByRole("link", { name: `View ${catalogueProduct.name} details` })).toHaveAttribute("href", "/products/mrw-01");
+    expect(within(region).getByText(CATALOGUE_RECOMMENDATION_DISCLAIMER)).toBeVisible();
+    expect(within(region).getByRole("status")).toHaveTextContent("1 catalogue match found");
+  });
+
+  it("states when catalogue search has no match and labels further ideas as inspiration", () => {
+    render(<CatalogueMatchResult part={catalogueToolPart({
+      state: "output-available",
+      input: { query: "unicorn spaceship" },
+      output: { ...catalogueOutput, query: "unicorn spaceship", status: "no-match", matches: [] },
+    })} active={false} />);
+    expect(screen.getByText("No suitable catalogue product was found for this search. Any further suggestions are general fashion inspiration, not catalogue matches.")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("No suitable catalogue product was found.");
+    expect(screen.getByText(/general fashion inspiration, not catalogue matches/)).toBeVisible();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("does not display a product for an unknown catalogue ID", () => {
+    render(<CatalogueMatchResult part={catalogueToolPart({
+      state: "output-available",
+      input: { query: "Classic Senator Set" },
+      output: { ...catalogueOutput, matches: [{ ...catalogueOutput.matches[0], id: "forged-product" }] },
+    })} active={false} />);
+    expect(screen.getByRole("alert", { name: "Catalogue results unavailable" })).toHaveTextContent("No product details are shown.");
+    expect(screen.queryByText(catalogueProduct.name)).not.toBeInTheDocument();
+  });
+
+  it("presents a stopped pending catalogue search without a loading state", () => {
+    render(<CatalogueMatchResult part={catalogueToolPart({
+      state: "input-available",
+      input: { query: "Classic Senator Set" },
+    })} active={false} outcome="stopped" />);
+    expect(screen.getByRole("status")).toHaveTextContent("Lookup stopped.");
+    expect(screen.queryByText(/Checking the approved catalogue data/)).not.toBeInTheDocument();
   });
 });
 

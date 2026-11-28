@@ -8,6 +8,12 @@ import {
   fabricGuidanceInputSchema,
   fabricGuidanceOutputSchema,
 } from "./fabric-guidance";
+import {
+  CATALOGUE_LOOKUP_ERROR_MESSAGE,
+  catalogueLookupInputSchema,
+  catalogueLookupOutputSchema,
+} from "./catalogue-recommendations";
+import { findCatalogueMatches } from "./catalogue-search";
 import { findFabricMatches } from "./fabric-reference";
 import type { AdvisorMessage } from "./messages";
 import type { AdvisorToolSet } from "./tools";
@@ -69,7 +75,42 @@ const toolPartSchema = z.discriminatedUnion("state", [
     resultProviderMetadata: providerMetadataSchema.optional(),
   }).strict(),
 ]);
-const assistantPartSchema = z.union([textPartSchema, stepPartSchema, toolPartSchema]);
+const partialCatalogueInputSchema = z.object({
+  query: z.string().max(160).optional(),
+  category: z.string().max(64).optional(),
+}).strict();
+const catalogueToolBase = z.object({
+  type: z.literal("tool-findCatalogueProducts"),
+  toolCallId: z.string().min(1).max(128),
+  title: z.string().max(80).optional(),
+  providerExecuted: z.literal(false).optional(),
+  callProviderMetadata: providerMetadataSchema.optional(),
+});
+const catalogueToolPartSchema = z.discriminatedUnion("state", [
+  catalogueToolBase.extend({
+    state: z.literal("input-streaming"),
+    input: partialCatalogueInputSchema.optional(),
+    rawInput: z.string().max(2048).optional(),
+    inputEncoding: z.literal("json").optional(),
+  }).strict(),
+  catalogueToolBase.extend({
+    state: z.literal("input-available"), input: catalogueLookupInputSchema,
+  }).strict(),
+  catalogueToolBase.extend({
+    state: z.literal("output-available"),
+    input: catalogueLookupInputSchema,
+    output: catalogueLookupOutputSchema,
+    preliminary: z.literal(false).optional(),
+    resultProviderMetadata: providerMetadataSchema.optional(),
+  }).strict(),
+  catalogueToolBase.extend({
+    state: z.literal("output-error"),
+    input: partialCatalogueInputSchema.optional(),
+    errorText: z.string().min(1).max(1000),
+    resultProviderMetadata: providerMetadataSchema.optional(),
+  }).strict(),
+]);
+const assistantPartSchema = z.union([textPartSchema, stepPartSchema, toolPartSchema, catalogueToolPartSchema]);
 const envelopeSchema = z.object({ messages: z.array(z.object({
   id: z.string().min(1).max(128),
   role: z.enum(["user", "assistant"]),
@@ -108,20 +149,31 @@ export async function validateAdvisorMessages(body: unknown, tools: AdvisorToolS
       if (callIds.has(part.toolCallId)) throw new ChatRequestError("Tool call IDs must be unique.");
       callIds.add(part.toolCallId);
       characters += JSON.stringify(part).length;
-      if (part.state === "output-available") {
+      if (part.type === "tool-findFabricGuidance" && part.state === "output-available") {
         const expected = findFabricMatches(part.input);
         if (!isDeepStrictEqual(part.output, expected)) {
           throw new ChatRequestError("Tool history does not match the fabric reference.");
         }
         return { ...part, output: expected };
       }
-      if (part.state === "output-error") {
+      if (part.type === "tool-findCatalogueProducts" && part.state === "output-available") {
+        const expected = findCatalogueMatches(part.input);
+        if (!isDeepStrictEqual(part.output, expected)) {
+          throw new ChatRequestError("Tool history does not match the catalogue.");
+        }
+        return { ...part, output: expected };
+      }
+      if (part.type === "tool-findFabricGuidance" && part.state === "output-error") {
         const input = fabricGuidanceInputSchema.safeParse(part.input);
         return { ...part, input: input.success ? input.data : undefined, errorText: FABRIC_GUIDANCE_ERROR_MESSAGE };
       }
+      if (part.type === "tool-findCatalogueProducts" && part.state === "output-error") {
+        const input = catalogueLookupInputSchema.safeParse(part.input);
+        return { ...part, input: input.success ? input.data : undefined, errorText: CATALOGUE_LOOKUP_ERROR_MESSAGE };
+      }
       return part;
     });
-    const hasContent = parts.some((part) => part.type === "tool-findFabricGuidance" ||
+    const hasContent = parts.some((part) => part.type === "tool-findFabricGuidance" || part.type === "tool-findCatalogueProducts" ||
       (part.type === "text" && part.text.trim().length > 0));
     if (!hasContent) throw new ChatRequestError("Messages cannot be blank.");
     const limit = message.role === "user" ? advisorConfig.maxUserCharacters : advisorConfig.maxMessageCharacters;
@@ -145,6 +197,7 @@ export function getModelHistory(messages: AdvisorMessage[]): AdvisorMessage[] {
   // Do not pass a failed call with no valid arguments to Gemini. Keep it in UI
   // history, but exclude it from model history rather than fabricating arguments.
   return messages.map((message) => ({ ...message, parts: message.parts.filter((part) =>
-    !(part.type === "tool-findFabricGuidance" && part.state === "output-error" && !part.input)
+    !((part.type === "tool-findFabricGuidance" || part.type === "tool-findCatalogueProducts") &&
+      part.state === "output-error" && !part.input)
   ) }));
 }
