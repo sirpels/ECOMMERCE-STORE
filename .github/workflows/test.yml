@@ -20,6 +20,9 @@ jobs:
       - run: npm test
       - run: npm run test:existing
       - run: npm run test:e2e
+        env:
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
       - run: npm run lint
       - run: npm run build
       - run: npx tsc --noEmit
