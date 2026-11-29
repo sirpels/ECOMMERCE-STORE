@@ -2,7 +2,7 @@ import "server-only";
 import { APICallError, type LanguageModel } from "ai";
 import { setTimeout as delay } from "node:timers/promises";
 
-const scenarios = ["recovery", "http503", "http429", "quota", "midstream", "disconnect", "slow", "timeout", "tool-failure", "empty-match", "empty-response", "refusal", "malformed-tool"] as const;
+const scenarios = ["recovery", "http503", "http429", "quota", "midstream", "disconnect", "slow", "timeout", "tool-failure", "empty-match", "empty-response", "refusal", "malformed-tool", "catalogue-match", "catalogue-no-match", "catalogue-malformed"] as const;
 type Scenario = typeof scenarios[number];
 let requestNumber = 0;
 let routeCrashed = false;
@@ -48,13 +48,17 @@ export async function getDevModel(scenario: Scenario): Promise<LanguageModel> {
             try {
               if (scenario === "quota") throw new APICallError({ message: "LOCAL_PRIVATE_SENTINEL", url: "https://example.invalid", requestBodyValues: undefined, statusCode: 429 });
               if (scenario === "recovery" && request === 6) await wait(500);
-              const toolTurn = ["tool-failure", "empty-match", "malformed-tool"].includes(scenario) || (scenario === "recovery" && (request <= 2 || request === 7));
+              const catalogueTurn = ["catalogue-match", "catalogue-no-match", "catalogue-malformed"].includes(scenario);
+              const toolTurn = ["tool-failure", "empty-match", "malformed-tool"].includes(scenario) || catalogueTurn || (scenario === "recovery" && (request <= 2 || request === 7));
               if (currentStep === 0 && toolTurn) {
-                const input = scenario === "empty-match" ? { occasion: "formal_event", climate: "cool", priority: "breathability" } : { occasion: "work", climate: "mild", priority: "structure" };
-                emit({ type: "tool-input-start", id: `local-tool-${request}`, toolName: "findFabricGuidance" });
-                emit({ type: "tool-input-delta", id: `local-tool-${request}`, delta: '{"occasion":' });
+                const toolName = catalogueTurn ? "findCatalogueProducts" : "findFabricGuidance";
+                const input = catalogueTurn
+                  ? { query: scenario === "catalogue-no-match" ? "unicorn spaceship" : "Classic Senator Set", category: "mens-ready-to-wear" }
+                  : scenario === "empty-match" ? { occasion: "formal_event", climate: "cool", priority: "breathability" } : { occasion: "work", climate: "mild", priority: "structure" };
+                emit({ type: "tool-input-start", id: `local-tool-${request}`, toolName });
+                emit({ type: "tool-input-delta", id: `local-tool-${request}`, delta: catalogueTurn ? '{"query":"Classic' : '{"occasion":' });
                 await wait(300);
-                emit({ type: "tool-call", toolCallId: `local-tool-${request}`, toolName: "findFabricGuidance", input: JSON.stringify(input), providerMetadata: { google: { thoughtSignature: "local-test-signature" } } });
+                emit({ type: "tool-call", toolCallId: `local-tool-${request}`, toolName, input: JSON.stringify(input), providerMetadata: { google: { thoughtSignature: "local-test-signature" } } });
                 emit({ type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage });
               } else {
                 if (scenario === "slow") await wait(11_000);
@@ -62,7 +66,12 @@ export async function getDevModel(scenario: Scenario): Promise<LanguageModel> {
                 if (!["empty-response", "refusal"].includes(scenario)) {
                   emit({ type: "text-start", id: "local-text" });
                   const long = scenario === "recovery" && request >= 4 && request % 2 === 0;
-                  const chunks = long ? Array.from({ length: 40 }, (_, i) => `Local test fixture paragraph ${i + 1}: fabric weight and weave affect comfort. This is controlled test output, not Gemini.\n\n`) : ["Local test fixture: ", "fabric guidance response. ", "Earlier conversation remains available. ", "This is not a Gemini response."];
+                  const chunks = long ? Array.from({ length: 40 }, (_, i) => `Local test fixture paragraph ${i + 1}: fabric weight and weave affect comfort. This is controlled test output, not Gemini.\n\n`) :
+                    catalogueTurn && scenario === "catalogue-no-match"
+                      ? ["Local test fixture: ", "No suitable catalogue product was found. ", "I can still offer general fashion inspiration."]
+                      : catalogueTurn
+                        ? ["Local test fixture: ", "A catalogue match is shown above. ", "Prices, stock, and availability are not verified."]
+                        : ["Local test fixture: ", "fabric guidance response. ", "Earlier conversation remains available. ", "This is not a Gemini response."];
                   for (const text of chunks) { emit({ type: "text-delta", id: "local-text", delta: text }); await wait(long ? 100 : 180); }
                   if (scenario === "midstream" || (scenario === "recovery" && request === 2)) throw new Error("LOCAL_PRIVATE_SENTINEL");
                   emit({ type: "text-end", id: "local-text" });

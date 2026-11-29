@@ -1,0 +1,124 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import FabricsPage from "../../app/fabrics/page";
+import ShopPage from "../../app/shop/page";
+import ProductPage from "../../app/products/[id]/page";
+import { CatalogueImage } from "../../app/components/catalogue-image";
+import { ProductDetail } from "../../app/components/product-detail";
+import { getProduct } from "../../lib/catalogue/data";
+
+const notFoundMock = vi.hoisted(() => vi.fn(() => {
+  throw new Error("NEXT_NOT_FOUND");
+}));
+
+vi.mock("next/navigation", () => ({ notFound: notFoundMock }));
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("storefront listings", () => {
+  it("lists all finished fashion categories and labels illustrative prices", () => {
+    render(ShopPage());
+
+    expect(screen.getAllByRole("article")).toHaveLength(30);
+    expect(screen.getByRole("link", { name: "View Classic Senator Set details" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "View Modern Two-Piece Set details" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "View Classic Structured Tote details" })).toBeVisible();
+    expect(screen.getAllByText(/Illustrative price:/)).toHaveLength(30);
+    expect(screen.getByText(/not confirmed business prices/i)).toBeVisible();
+  });
+
+  it("filters finished products by category", () => {
+    render(ShopPage());
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter by category" }), {
+      target: { value: "mens-ready-to-wear" },
+    });
+
+    expect(screen.getAllByRole("article")).toHaveLength(10);
+    expect(screen.getByRole("link", { name: "View Classic Senator Set details" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "View Classic Structured Tote details" })).not.toBeInTheDocument();
+  });
+
+  it("shows a useful empty state and clears search and filters", () => {
+    render(ShopPage());
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search finished fashion" }), {
+      target: { value: "no matching product" },
+    });
+
+    expect(screen.getByRole("heading", { name: "No products found" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
+    expect(screen.getAllByRole("article")).toHaveLength(30);
+  });
+
+  it("lists fabric products only and never displays prices", () => {
+    render(FabricsPage());
+
+    expect(screen.getAllByRole("article")).toHaveLength(10);
+    expect(screen.getByRole("link", { name: "View Ankara Print details" })).toBeVisible();
+    expect(screen.queryByText(/price:/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/confirm its current price/i)).toBeVisible();
+  });
+});
+
+describe("storefront product details", () => {
+  it("shows ready-to-wear details and a product-specific WhatsApp enquiry", () => {
+    const product = getProduct("mrw-01");
+    expect(product).toBeDefined();
+    render(<ProductDetail product={product!} />);
+
+    expect(screen.getByText("Classic Nigerian senator styling.")).toBeVisible();
+    expect(screen.getByText("S, M, L, XL")).toBeVisible();
+    expect(screen.getByText(/Illustrative price:/)).toBeVisible();
+    const link = screen.getByRole("link", { name: /Enquire on WhatsApp about Classic Senator Set/ });
+    expect(new URL(link.getAttribute("href")!).searchParams.get("text")).toContain("mrw-01");
+    expect(new URL(link.getAttribute("href")!).searchParams.get("text")).toContain("Classic Senator Set");
+  });
+
+  it("shows bag details, illustrative price, and an identified enquiry", () => {
+    const product = getProduct("wb-01");
+    expect(product).toBeDefined();
+    render(<ProductDetail product={product!} />);
+
+    expect(screen.getByText("Illustrative leather-look (composition not verified).")).toBeVisible();
+    expect(screen.getByText("Black, Brown")).toBeVisible();
+    expect(screen.getByText(/Illustrative price:/)).toBeVisible();
+    const link = screen.getByRole("link", { name: /Enquire on WhatsApp about Classic Structured Tote/ });
+    expect(new URL(link.getAttribute("href")!).searchParams.get("text")).toContain("wb-01");
+  });
+
+  it("shows fabric details and a current-price WhatsApp action without a price", () => {
+    const product = getProduct("fab-01");
+    expect(product).toBeDefined();
+    render(<ProductDetail product={product!} />);
+
+    expect(screen.getByRole("heading", { name: product!.name })).toBeVisible();
+    expect(screen.getByText(product!.description)).toBeVisible();
+    expect(screen.getByText(product!.colours.join(", "))).toBeVisible();
+    expect(screen.queryByText(/Illustrative price:/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Fabric prices are not listed and must be confirmed through WhatsApp/)).toBeVisible();
+    const link = screen.getByRole("link", { name: new RegExp(`Check current price on WhatsApp about ${product!.name}`, "i") });
+    const message = new URL(link.getAttribute("href")!).searchParams.get("text");
+    expect(message).toContain("fab-01");
+    expect(message).toContain(product!.name);
+  });
+
+  it("renders Next's not-found path for an unknown product id", async () => {
+    await expect(ProductPage({
+      params: Promise.resolve({ id: "missing-id" }),
+      searchParams: Promise.resolve({}),
+    })).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(notFoundMock).toHaveBeenCalledOnce();
+  });
+});
+
+describe("catalogue image fallback", () => {
+  it("replaces a failed image with an accessible visual fallback", () => {
+    render(<CatalogueImage src="/images/catalogue/mens-ready-to-wear/missing.webp" alt="Model image for Missing Set" />);
+    const image = screen.getByRole("img", { name: "Model image for Missing Set" });
+    fireEvent.error(image);
+
+    expect(screen.getByRole("img", { name: "Image unavailable: Model image for Missing Set" })).toBeVisible();
+    expect(screen.queryByRole("img", { name: "Model image for Missing Set" })).not.toBeInTheDocument();
+  });
+});

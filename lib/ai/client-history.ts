@@ -8,7 +8,9 @@ export function getOutgoingMessages(messages: AdvisorMessage[]) {
     role: message.role,
     parts: message.parts.filter((part) => part.type === "text" ||
       (message.role === "assistant" && (part.type === "step-start" ||
-        (part.type === "tool-findFabricGuidance" && ["input-streaming", "input-available", "output-available", "output-error"].includes(part.state))))),
+        ((part.type === "tool-findFabricGuidance" || part.type === "tool-findCatalogueProducts") &&
+          ["input-streaming", "input-available", "output-available", "output-error"].includes(part.state))))),
   })).filter((message) => message.parts.some((part) => part.type === "tool-findFabricGuidance" ||
+    part.type === "tool-findCatalogueProducts" ||
     (part.type === "text" && part.text.trim().length > 0)));
 }

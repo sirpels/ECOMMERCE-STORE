@@ -98,6 +98,19 @@ test("a genuine zero-match lookup succeeds through execute and streaming", async
   const output = await chunks("empty-match");
   assert.deepEqual(output.find(c => c.type === "tool-output-available").output.suggestions, []);
 });
+test("catalogue fixtures stream canonical matches, honest no-matches, and safe malformed-result errors", async () => {
+  const matches = await chunks("catalogue-match");
+  const result = matches.find(c => c.type === "tool-output-available");
+  assert.equal(result.output.status, "matches");
+  assert.equal(result.output.matches[0].id, "mrw-01");
+  assert(matches.some(c => c.type === "tool-input-start" && c.toolName === "findCatalogueProducts"));
+  const noMatch = await chunks("catalogue-no-match");
+  assert.equal(noMatch.find(c => c.type === "tool-output-available").output.status, "no-match");
+  const malformed = await chunks("catalogue-malformed");
+  assert(malformed.some(c => c.type === "tool-output-error"));
+  assert(!malformed.some(c => c.type === "tool-output-available"));
+  assert(!JSON.stringify(malformed).includes("forged"));
+});
 test("connection fixture delivers text then genuinely errors its response body", async () => {
   await inScenario("disconnect", async () => {
     const reader = fixtures.disconnectFixture(new AbortController().signal).body.getReader();
