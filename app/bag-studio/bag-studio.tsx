@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Component, useState, type ReactNode } from "react";
+import { BagConceptIllustration } from "@/app/components/bag-concept-illustration";
 import type { CameraAction } from "./bag-viewer";
 
 const BagViewer = dynamic(() => import("./bag-viewer"), {
@@ -31,23 +32,6 @@ class ViewerBoundary extends Component<ViewerBoundaryProps, { failed: boolean }>
   render() {
     return this.state.failed ? null : this.props.children;
   }
-}
-
-function StaticBagPreview({ color, name }: { color: string; name: string }) {
-  return (
-    <svg
-      viewBox="0 0 480 360"
-      className="h-full w-full max-w-xl"
-      role="img"
-      aria-label={`${name} tote bag concept illustration`}
-    >
-      <ellipse cx="240" cy="332" rx="135" ry="12" fill="#d8d0c7" />
-      <path d="M166 129V101c0-45 31-69 74-69s74 24 74 69v28" fill="none" stroke="#59463b" strokeWidth="15" strokeLinecap="round" />
-      <path d="M134 114h212l-20 208H154z" fill={color} stroke="#443a34" strokeWidth="5" strokeLinejoin="round" />
-      <path d="M135 124h210" fill="none" stroke="#443a34" strokeWidth="6" />
-      <path d="M178 171h124" fill="none" stroke="#ffffff" strokeOpacity=".28" strokeWidth="4" />
-    </svg>
-  );
 }
 
 function fallbackReason() {
@@ -126,7 +110,7 @@ export default function BagStudio() {
               <ViewerBoundary onError={() => setFallback("The 3D viewer could not load. The static preview remains available.")}>
                 <BagViewer color={color.hex} cameraAction={cameraAction} onContextLost={() => setFallback("The 3D connection was lost. The static preview remains available.")} />
               </ViewerBoundary>
-            ) : <StaticBagPreview color={color.hex} name={color.name} />}
+            ) : <BagConceptIllustration color={color.hex} label={`${color.name} tote bag concept illustration`} />}
           </div>
           <p className="mt-3 text-sm text-muted" aria-live="polite">
             {fallback ?? (isInteractive

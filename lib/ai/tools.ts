@@ -6,12 +6,25 @@ import {
   fabricGuidanceOutputSchema,
 } from "./fabric-guidance";
 import { findFabricMatches } from "./fabric-reference";
+import {
+  CATALOGUE_LOOKUP_ERROR_MESSAGE,
+  catalogueLookupInputSchema,
+  catalogueLookupOutputSchema,
+} from "./catalogue-recommendations";
+import { findCatalogueMatches } from "./catalogue-search";
 import { getDevScenario } from "./dev-scenarios";
 
 export class FabricGuidanceError extends Error {
   constructor() {
     super(FABRIC_GUIDANCE_ERROR_MESSAGE);
     this.name = "FabricGuidanceError";
+  }
+}
+
+export class CatalogueLookupError extends Error {
+  constructor() {
+    super(CATALOGUE_LOOKUP_ERROR_MESSAGE);
+    this.name = "CatalogueLookupError";
   }
 }
 
@@ -23,6 +36,10 @@ export function isFabricGuidanceFailureTestEnabled() {
 // A new tool set belongs to one HTTP request; never share its budget globally.
 export function createAdvisorTools() {
   let executions = 0;
+  const consumeExecution = (error: Error) => {
+    // Both lookup tools share one request-scoped budget, including parallel calls.
+    if (executions++ >= 1) throw error;
+  };
   return {
     findFabricGuidance: tool({
       description: "Find general fabric-category guidance from a curated local reference. Use only when the customer has supplied occasion, climate, and main priority. Ask about missing preferences first. This does not search store stock, products, prices, or orders.",
@@ -31,9 +48,7 @@ export function createAdvisorTools() {
       execute: async (input, { abortSignal }) => {
         // Check cancellation before the budget/error path so Stop is not a failure.
         abortSignal?.throwIfAborted();
-        // Increment synchronously before doing work: parallel invocations cannot
-        // each pass the guard. Failed attempts also consume this request's budget.
-        if (executions++ >= 1) throw new FabricGuidanceError();
+        consumeExecution(new FabricGuidanceError());
         try {
           const validatedInput = fabricGuidanceInputSchema.parse(input);
           if (isFabricGuidanceFailureTestEnabled() || getDevScenario() === "tool-failure") throw new FabricGuidanceError();
@@ -48,6 +63,30 @@ export function createAdvisorTools() {
         }
       },
     }),
+    findCatalogueProducts: tool({
+      description: "Search the existing catalogue for up to three actual matching products. Use a concise query based on the customer's stated preferences and an optional category only when specified. This returns catalogue descriptions, not confirmed composition, prices, images, stock, or availability.",
+      inputSchema: catalogueLookupInputSchema,
+      outputSchema: catalogueLookupOutputSchema,
+      execute: async (input, { abortSignal }) => {
+        abortSignal?.throwIfAborted();
+        consumeExecution(new CatalogueLookupError());
+        try {
+          const validatedInput = catalogueLookupInputSchema.parse(input);
+          const output = findCatalogueMatches(validatedInput);
+          if (getDevScenario() === "catalogue-malformed") {
+            catalogueLookupOutputSchema.parse({
+              ...output,
+              matches: output.matches.map((match, index) => index === 0 ? { ...match, price: 500 } : match),
+            });
+          }
+          abortSignal?.throwIfAborted();
+          return output;
+        } catch {
+          abortSignal?.throwIfAborted();
+          throw new CatalogueLookupError();
+        }
+      },
+    }),
   };
 }
 
@@ -58,5 +97,8 @@ export function prepareAdvisorToolStep({ stepNumber }: { stepNumber: number }): 
   if (stepNumber > 0) return { toolChoice: "none", activeTools: [] };
   if (isFabricGuidanceFailureTestEnabled()) {
     return { toolChoice: { type: "tool", toolName: "findFabricGuidance" } };
+  }
+  if (["catalogue-match", "catalogue-no-match", "catalogue-malformed"].includes(getDevScenario() ?? "")) {
+    return { toolChoice: { type: "tool", toolName: "findCatalogueProducts" } };
   }
 }

@@ -17,9 +17,30 @@ for (const extension of [".ts", ".tsx"]) load.extensions[extension] = (module, f
 };
 const Component = load("../app/advisor/fabric-guidance-result.tsx").default;
 const { getOutgoingMessages } = load("../lib/ai/client-history.ts");
+const CatalogueMatchResult = load("../app/advisor/catalogue-match-result.tsx").default;
+const { getProduct } = load("../lib/catalogue/data.ts");
+const { CATALOGUE_RECOMMENDATION_DISCLAIMER } = load("../lib/ai/catalogue-recommendations.ts");
 const input = { occasion: "wedding", climate: "hot", priority: "breathability" };
 const base = { type: "tool-findFabricGuidance", toolCallId: "test-call" };
+const catalogueBase = { type: "tool-findCatalogueProducts", toolCallId: "catalogue-test-call" };
 const render = (part, active = true) => renderToStaticMarkup(React.createElement(Component, { part: { ...base, ...part }, active }));
+const renderCatalogue = (part, active = true) => renderToStaticMarkup(React.createElement(CatalogueMatchResult, { part: { ...catalogueBase, ...part }, active }));
+const canonicalProduct = getProduct("mrw-01");
+const catalogueOutput = {
+  kind: "catalogue-search-results",
+  query: "Classic Senator Set",
+  status: "matches",
+  matches: [{
+    id: canonicalProduct.id,
+    name: "MODEL-GENERATED NAME MUST NOT BE RENDERED",
+    category: canonicalProduct.category,
+    description: "MODEL-GENERATED DESCRIPTION MUST NOT BE RENDERED",
+    colours: canonicalProduct.colours,
+    image: "/untrusted-image.webp",
+  }],
+  source: "catalogue-data",
+  disclaimer: CATALOGUE_RECOMMENDATION_DISCLAIMER,
+};
 
 test("partial streamed inputs are safe and visually distinct from searching", () => {
   const preparing = render({ state: "input-streaming", input: { occasion: "wedd" } });
@@ -79,4 +100,39 @@ test("transport preserves tool-only history, order and signatures, omitting unsu
   assert.equal(result[0].parts[1].callProviderMetadata.google.thoughtSignature, "test-signature");
   assert.deepEqual(result[1].parts, [tool]);
   assert.deepEqual(result[2].parts, [{ type: "text", text: "Next" }]);
+});
+test("catalogue result cards use canonical records, product links and provenance labels", () => {
+  const html = renderCatalogue({ state: "output-available", input: { query: "Classic Senator Set" }, output: catalogueOutput });
+  assert.match(html, /Catalogue matches/);
+  assert.match(html, /Classic Senator Set/);
+  assert.match(html, /traditional senator outfit for men/i);
+  assert.match(html, /href="\/products\/mrw-01"/);
+  assert.match(html, /Men&#x27;s ready-to-wear/);
+  assert.match(html, /Illustrative material concept/);
+  assert.match(html, /stock, and availability are not verified/);
+  assert.doesNotMatch(html, /MODEL-GENERATED|untrusted-image|45000/);
+});
+test("catalogue no-match and stopped states are explicit and accessible", () => {
+  const noMatch = renderCatalogue({
+    state: "output-available",
+    input: { query: "unicorn spaceship" },
+    output: { ...catalogueOutput, status: "no-match", matches: [] },
+  }, false);
+  assert.match(noMatch, /No suitable catalogue product was found/);
+  assert.match(noMatch, /general fashion inspiration, not catalogue matches/);
+  assert.doesNotMatch(noMatch, /href="\/products\//);
+  const stopped = renderCatalogue({ state: "input-available", input: { query: "Classic Senator Set" } }, false);
+  assert.match(stopped, /Lookup stopped/);
+  assert.doesNotMatch(stopped, /animate-pulse|Checking the approved catalogue/);
+});
+test("client transport preserves catalogue tool history and provider signatures", () => {
+  const signature = { google: { thoughtSignature: "catalogue-test-signature" } };
+  const part = { ...catalogueBase, state: "output-available", input: { query: "Classic Senator Set" }, output: catalogueOutput, callProviderMetadata: signature };
+  const outgoing = getOutgoingMessages([
+    { id: "catalogue-assistant", role: "assistant", parts: [{ type: "step-start" }, part] },
+    { id: "user", role: "user", parts: [{ type: "text", text: "Next question" }] },
+  ]);
+  assert.equal(outgoing.length, 2);
+  assert.equal(outgoing[0].parts[1].type, "tool-findCatalogueProducts");
+  assert.equal(outgoing[0].parts[1].callProviderMetadata.google.thoughtSignature, "catalogue-test-signature");
 });

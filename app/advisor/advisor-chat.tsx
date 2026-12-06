@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AdvisorMessage } from "../../lib/ai/messages";
 import { getOutgoingMessages } from "../../lib/ai/client-history";
 import FabricGuidanceResult from "./fabric-guidance-result";
+import CatalogueMatchResult from "./catalogue-match-result";
 import { advisorErrors, advisorFetch, canRetryFailure, classifyAdvisorError, type AdvisorFailure } from "../../lib/ai/errors";
 
 const transport = new DefaultChatTransport<AdvisorMessage>({
@@ -19,8 +20,21 @@ const transport = new DefaultChatTransport<AdvisorMessage>({
 });
 
 type FailedTurn = { userId: string; targetId: string; failure: AdvisorFailure };
+type CatalogueOutcome = "pending" | "matches" | "no-match" | "error";
+type AnnouncementContext = { messageId: string; catalogueOutcome?: CatalogueOutcome };
+
+function getCatalogueOutcome(message: AdvisorMessage): CatalogueOutcome | undefined {
+  const parts = message.parts.filter(part => part.type === "tool-findCatalogueProducts");
+  if (!parts.length) return undefined;
+  if (parts.some(part => part.state === "output-error")) return "error";
+  if (parts.some(part => part.state === "input-streaming" || part.state === "input-available")) return "pending";
+  if (parts.some(part => part.state === "output-available" && part.output.status === "matches")) return "matches";
+  return "no-match";
+}
+
 function hasContent(message: AdvisorMessage) {
-  return message.parts.some(part => part.type === "tool-findFabricGuidance" || (part.type === "text" && part.text.trim().length > 0));
+  return message.parts.some(part => part.type === "tool-findFabricGuidance" || part.type === "tool-findCatalogueProducts" ||
+    (part.type === "text" && part.text.trim().length > 0));
 }
 const examples = [
   "Suggest fabric categories for a wedding in hot weather; breathability matters most.",
@@ -40,6 +54,7 @@ export default function AdvisorChat() {
   const intentionalStop = useRef(false);
   const pendingError = useRef<AdvisorFailure | null>(null);
   const [answerAnnouncement, setAnswerAnnouncement] = useState("");
+  const [announcementContext, setAnnouncementContext] = useState<AnnouncementContext | null>(null);
   const announcementTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const announcementMessageId = useRef<string | null>(null);
   const announcedThrough = useRef(0);
@@ -47,6 +62,10 @@ export default function AdvisorChat() {
   const suppressAnnouncement = useRef(false);
   const latestAnswer = useRef("");
   const answerStillStreaming = useRef(false);
+  function clearAnswerAnnouncement() {
+    setAnnouncementContext(null);
+    setAnswerAnnouncement("");
+  }
   const { messages, sendMessage, regenerate, status, stop, clearError } = useChat<AdvisorMessage>({
     transport,
     resume: false,
@@ -55,7 +74,7 @@ export default function AdvisorChat() {
       suppressAnnouncement.current = true;
       if (announcementTimer.current) clearTimeout(announcementTimer.current);
       announcementTimer.current = null;
-      setAnswerAnnouncement("");
+      clearAnswerAnnouncement();
     },
     onFinish({ message, messages: history, isAbort, isError, finishReason }) {
       setSlow(false);
@@ -65,14 +84,15 @@ export default function AdvisorChat() {
         suppressAnnouncement.current = true;
         if (announcementTimer.current) clearTimeout(announcementTimer.current);
         announcementTimer.current = null;
-        setAnswerAnnouncement("");
+        clearAnswerAnnouncement();
         setOutcomes(previous => ({ ...previous, [message.id]: "stopped" }));
         setFailedTurn(null);
         setCompletionNotice("Response stopped. You can send another question.");
         return;
       }
       const answered = message.parts.some(part => (part.type === "text" && part.text.trim()) ||
-        (part.type === "tool-findFabricGuidance" && ["output-available", "output-error"].includes(part.state)));
+        ((part.type === "tool-findFabricGuidance" || part.type === "tool-findCatalogueProducts") &&
+          ["output-available", "output-error"].includes(part.state)));
       const failure: AdvisorFailure | null = isError ? pendingError.current ?? { code: "stream" } :
         finishReason === "content-filter" ? { code: "refusal" } :
         finishReason === undefined || finishReason === "error" ? { code: "stream" } :
@@ -81,7 +101,7 @@ export default function AdvisorChat() {
         suppressAnnouncement.current = true;
         if (announcementTimer.current) clearTimeout(announcementTimer.current);
         announcementTimer.current = null;
-        setAnswerAnnouncement("");
+        clearAnswerAnnouncement();
         setNow(Date.now());
         setOutcomes(previous => ({ ...previous, [message.id]: "interrupted" }));
         setFailedTurn({ userId: user.id, targetId: history.some(item => item.id === message.id) ? message.id : user.id, failure });
@@ -107,12 +127,20 @@ export default function AdvisorChat() {
   const hasPartialResponse = !!retrySnapshot || messages.some(message => message.id === currentFailure?.targetId && message.role === "assistant" && hasContent(message));
   const cooldown = Math.max(0, Math.ceil(((currentFailure?.failure.retryAt ?? 0) - now) / 1000));
   const lastMessage = messages.at(-1);
-  const answerText = lastMessage?.role === "assistant"
+  const catalogueOutcome = lastMessage?.role === "assistant" ? getCatalogueOutcome(lastMessage) : undefined;
+  const suppressCatalogueText = catalogueOutcome === "pending" || catalogueOutcome === "matches" || catalogueOutcome === "error";
+  const announcementMatchesCurrentMessage = lastMessage?.role === "assistant" &&
+    announcementContext?.messageId === lastMessage.id &&
+    announcementContext?.catalogueOutcome === catalogueOutcome;
+  const visibleAnswerAnnouncement = !suppressCatalogueText && announcementMatchesCurrentMessage
+    ? answerAnnouncement
+    : "";
+  const answerText = lastMessage?.role === "assistant" && !suppressCatalogueText
     ? lastMessage.parts.filter(part => part.type === "text").map(part => part.text).join("") : "";
   const hasResponseText = lastMessage?.role === "assistant" &&
     lastMessage.parts.some((part) => part.type === "text" && part.text.length > 0);
   const hasToolPart = lastMessage?.role === "assistant" &&
-    lastMessage.parts.some((part) => part.type === "tool-findFabricGuidance");
+    lastMessage.parts.some((part) => part.type === "tool-findFabricGuidance" || part.type === "tool-findCatalogueProducts");
   const thinking = busy && !hasResponseText && !hasToolPart;
 
   useEffect(() => {
@@ -138,6 +166,12 @@ export default function AdvisorChat() {
       // A regenerated response can reuse an ID while replacing its previous text.
       announcedThrough.current = 0;
     }
+    if (suppressCatalogueText) {
+      if (announcementTimer.current) clearTimeout(announcementTimer.current);
+      announcementTimer.current = null;
+      announcedThrough.current = 0;
+      return;
+    }
     if (!responseId || suppressAnnouncement.current || status === "error" || intentionalStop.current) return;
 
     function schedule(delay = 1500) {
@@ -158,12 +192,18 @@ export default function AdvisorChat() {
         if (!end) return; // Wait for a sentence, a useful text batch, or completion.
         const batch = remaining.slice(0, end).trim();
         announcedThrough.current += end;
-        if (batch) setAnswerAnnouncement(batch);
+        const label = catalogueOutcome === "no-match"
+          ? "General fashion inspiration — not catalogue products. "
+          : "";
+        if (batch && responseId) {
+          setAnnouncementContext({ messageId: responseId, catalogueOutcome });
+          setAnswerAnnouncement(`${label}${batch}`);
+        }
         if (latestAnswer.current.length > announcedThrough.current) schedule();
       }, delay);
     }
     if (answerText.length > announcedThrough.current) schedule(busy ? 1500 : 0);
-  }, [answerText, busy, lastMessage?.id, lastMessage?.role, status]);
+  }, [answerText, busy, catalogueOutcome, lastMessage?.id, lastMessage?.role, status, suppressCatalogueText]);
   useEffect(() => () => {
     if (announcementTimer.current) clearTimeout(announcementTimer.current);
   }, []);
@@ -211,7 +251,7 @@ export default function AdvisorChat() {
     announcementTimer.current = null;
     announcementMessageId.current = lastMessage?.role === "assistant" ? lastMessage.id : null;
     announcedThrough.current = answerText.length;
-    setAnswerAnnouncement("");
+    clearAnswerAnnouncement();
     setCompletionNotice(null);
     setSlow(false);
     clearError();
@@ -232,12 +272,28 @@ export default function AdvisorChat() {
   }
 
   function renderParts(message: AdvisorMessage, snapshot = false) {
+    const catalogueOutcome = getCatalogueOutcome(message);
+    const suppressCatalogueText = catalogueOutcome === "pending" || catalogueOutcome === "matches" || catalogueOutcome === "error";
     return message.parts.map((part, index) => {
-      if (part.type === "text") return <p key={index} className="whitespace-pre-wrap text-sm leading-7 [overflow-wrap:anywhere]">{part.text}</p>;
+      if (part.type === "text") {
+        if (message.role === "user") return <p key={index} className="whitespace-pre-wrap text-sm leading-7 [overflow-wrap:anywhere]">{part.text}</p>;
+        if (suppressCatalogueText) return null;
+        const label = catalogueOutcome === "no-match"
+          ? "General fashion inspiration — not catalogue products"
+          : "Advisor guidance · not catalogue data";
+        return <div key={index}>
+          <p className="mb-1 text-xs font-medium text-muted">{label}</p>
+          <p className="whitespace-pre-wrap text-sm leading-7 [overflow-wrap:anywhere]">{part.text}</p>
+        </div>;
+      }
       if (part.type === "tool-findFabricGuidance") return <FabricGuidanceResult key={part.toolCallId} part={part}
         active={!snapshot && busy && !stopping && message.id === lastMessage?.id}
         outcome={snapshot ? "interrupted" : outcomes[message.id] ?? (stopping ? "stopped" : "interrupted")}
         onAdjustPreferences={!snapshot && !busy && !stopping ? () => fillComposer("I'd like to adjust my fabric preferences. Help me choose a different occasion, climate, or priority.") : undefined} />;
+      if (part.type === "tool-findCatalogueProducts") return <CatalogueMatchResult key={part.toolCallId} part={part}
+        active={!snapshot && busy && !stopping && message.id === lastMessage?.id}
+        outcome={snapshot ? "interrupted" : outcomes[message.id] ?? (stopping ? "stopped" : "interrupted")}
+        onAdjustSearch={!snapshot && !busy && !stopping ? () => fillComposer("I'd like to try a different catalogue search. Help me adjust my product preferences.") : undefined} />;
       return null;
     });
   }
@@ -288,7 +344,7 @@ export default function AdvisorChat() {
     suppressAnnouncement.current = true;
     if (announcementTimer.current) clearTimeout(announcementTimer.current);
     announcementTimer.current = null;
-    setAnswerAnnouncement("");
+    clearAnswerAnnouncement();
     setStopping(true);
     try {
       // SDK stop aborts fetch and keeps all received message parts.
@@ -301,7 +357,7 @@ export default function AdvisorChat() {
 
   return (
     <div className="mt-6 max-w-3xl overflow-hidden rounded-card border border-border bg-surface">
-      <span aria-live="polite" aria-atomic="true" className="sr-only" data-testid="answer-announcement">{answerAnnouncement}</span>
+      <span aria-live="polite" aria-atomic="true" className="sr-only" data-testid="answer-announcement">{visibleAnswerAnnouncement}</span>
       <h2 id="conversation-title" className="border-b border-border px-4 py-3 font-semibold sm:px-6">Your conversation</h2>
       <div
         ref={viewportRef}
@@ -329,7 +385,7 @@ export default function AdvisorChat() {
             <div className="mt-3 grid gap-2">{examples.map(example => <button key={example} type="button" onClick={() => fillComposer(example)} className="rounded-card border border-border px-3 py-3 text-left text-sm leading-6 hover:bg-accent">{example}</button>)}</div>
           </div>}
           {messages.map((message) => {
-            if (!message.parts.some((part) => part.type === "tool-findFabricGuidance" ||
+            if (!message.parts.some((part) => part.type === "tool-findFabricGuidance" || part.type === "tool-findCatalogueProducts" ||
               (part.type === "text" && part.text.length > 0))) return null;
             return (
               <article key={message.id} aria-label={message.role === "user" ? "Your message" : "Advisor response"} className={`min-w-0 max-w-[95%] rounded-card p-4 ${message.role === "user" ? "ml-auto bg-accent" : "mr-auto border border-border bg-background"}`}>
