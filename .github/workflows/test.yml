@@ -19,6 +19,37 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run test:existing
+      - name: Probe Upstash REST connectivity
+        env:
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+        run: |
+          node 2>/dev/null <<'NODE'
+          const { Redis } = require("@upstash/redis");
+
+          try {
+            const url = process.env.UPSTASH_REDIS_REST_URL;
+            const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+            if (!url || !token) throw new Error();
+
+            const redis = new Redis({
+              url,
+              token,
+              retry: false,
+              signal: AbortSignal.timeout(10000),
+            });
+
+            redis.ping()
+              .then(() => console.log("UPSTASH_PROBE_OK"))
+              .catch(() => {
+                console.log("UPSTASH_PROBE_FAILED");
+                process.exitCode = 1;
+              });
+          } catch {
+            console.log("UPSTASH_PROBE_FAILED");
+            process.exitCode = 1;
+          }
+          NODE
       - run: npm run test:e2e
         env:
           UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
