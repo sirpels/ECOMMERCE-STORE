@@ -25,30 +25,60 @@ jobs:
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
         run: |
           node 2>/dev/null <<'NODE'
-          const { Redis } = require("@upstash/redis");
-
-          try {
+          (async () => {
             const url = process.env.UPSTASH_REDIS_REST_URL;
             const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-            if (!url || !token) throw new Error();
 
-            const redis = new Redis({
-              url,
-              token,
-              retry: false,
-              signal: AbortSignal.timeout(10000),
-            });
+            const fail = (message) => {
+              console.log(message);
+              process.exitCode = 1;
+            };
 
-            redis.ping()
-              .then(() => console.log("UPSTASH_PROBE_OK"))
-              .catch(() => {
-                console.log("UPSTASH_PROBE_FAILED");
-                process.exitCode = 1;
+            if (!url || !token) {
+              fail("UPSTASH_PROBE_MISSING_ENV");
+              return;
+            }
+
+            let parsed;
+            try {
+              parsed = new URL(url);
+            } catch {
+              fail("UPSTASH_PROBE_INVALID_URL");
+              return;
+            }
+
+            if (parsed.protocol !== "https:") {
+              fail("UPSTASH_PROBE_INVALID_URL");
+              return;
+            }
+
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10000);
+
+            try {
+              const response = await fetch(url, {
+                method: "POST",
+                redirect: "manual",
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  "Content-Type": "application/json",
+                },
+                body: '["PING"]',
+                signal: controller.signal,
               });
-          } catch {
-            console.log("UPSTASH_PROBE_FAILED");
-            process.exitCode = 1;
-          }
+
+              console.log(`UPSTASH_PROBE_HTTP_${response.status}`);
+              if (!response.ok) process.exitCode = 1;
+            } catch {
+              fail(
+                controller.signal.aborted
+                  ? "UPSTASH_PROBE_TIMEOUT"
+                  : "UPSTASH_PROBE_NETWORK_FAILURE"
+              );
+            } finally {
+              clearTimeout(timer);
+            }
+          })();
           NODE
       - run: npm run test:e2e
         env:
