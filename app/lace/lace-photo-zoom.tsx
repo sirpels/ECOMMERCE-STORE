@@ -28,7 +28,7 @@ export function LacePhotoZoom() {
         type="button"
         onClick={openImage}
         aria-label="Enlarge the lace photograph to inspect its embroidery"
-        className="group relative flex aspect-[4/5] w-full min-w-0 items-center justify-center overflow-hidden rounded-card border border-border bg-surface focus-visible:outline-3"
+        className="group relative flex aspect-[4/5] w-full min-w-0 items-center justify-center overflow-hidden bg-accent focus-visible:outline-3"
       >
         <Image
           src={laceImage}
@@ -39,7 +39,7 @@ export function LacePhotoZoom() {
           fetchPriority="high"
           className="object-contain transition-transform duration-300 motion-reduce:transition-none group-hover:scale-[1.01] motion-reduce:group-hover:scale-100"
         />
-        <span className="absolute bottom-3 right-3 rounded-card bg-foreground/85 px-3 py-2 text-sm font-semibold text-white">
+        <span className="caption absolute right-3 bottom-3 bg-foreground/85 px-3 py-2 text-white">
           Inspect embroidery
         </span>
       </button>
@@ -55,23 +55,23 @@ export function LacePhotoZoom() {
           setZoomed(false);
           previewRef.current?.focus();
         }}
-        className="m-auto max-h-[90dvh] w-[min(92vw,64rem)] max-w-none rounded-card border border-border bg-surface p-0 text-foreground shadow-2xl backdrop:bg-foreground/75"
+        className="m-auto max-h-[90dvh] w-[min(92vw,64rem)] max-w-none bg-surface p-0 text-foreground shadow-2xl backdrop:bg-foreground/75"
       >
         <div className="flex max-h-[90dvh] flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3 sm:p-4">
-            <p className="text-sm font-semibold">Lace photograph</p>
+            <p className="eyebrow">Lace photograph</p>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setZoomed((current) => !current)}
-                className="min-h-11 rounded-card border border-border px-3 text-sm font-semibold hover:bg-background"
+                className="btn btn-outline px-4"
               >
                 {zoomed ? "Fit image" : "Zoom in"}
               </button>
               <button
                 type="button"
                 onClick={closeImage}
-                className="min-h-11 rounded-card bg-primary px-3 text-sm font-semibold text-white hover:opacity-90"
+                className="btn btn-dark px-4"
               >
                 Close
               </button>

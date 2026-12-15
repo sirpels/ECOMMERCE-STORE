@@ -97,17 +97,18 @@ export default function HomeHeroShader() {
       motionPreference.removeEventListener("change", handleMotionPreferenceChange);
     };
 
+    /** Matches the drawing buffer to the canvas's displayed size. Returns true when it changed. */
     const resize = () => {
-      if (!gl) return;
+      if (!gl) return false;
       const ratio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
       const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
       const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
 
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-        gl.viewport(0, 0, width, height);
-      }
+      if (canvas.width === width && canvas.height === height) return false;
+      canvas.width = width;
+      canvas.height = height;
+      gl.viewport(0, 0, width, height);
+      return true;
     };
 
     const releaseRenderer = () => {
@@ -147,18 +148,24 @@ export default function HomeHeroShader() {
       mouseY = 10;
     };
 
+    const draw = () => {
+      if (!gl || !program || !timeLocation || !resolutionLocation || !mouseLocation) return;
+      gl.useProgram(program);
+      gl.uniform1f(timeLocation, elapsedTime);
+      gl.uniform2f(resolutionLocation, canvas.width, canvas.height);
+      gl.uniform2f(mouseLocation, mouseX, mouseY);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    // Size changes are handled by the ResizeObserver below, not here: reading the
+    // canvas size on every frame forced a layout whenever anything had changed.
     const render = (now: number) => {
       frameId = null;
       if (!gl || !program || !timeLocation || !resolutionLocation || !mouseLocation || !isActive) return;
 
       if (lastFrameTime !== null) elapsedTime += (now - lastFrameTime) / 1000;
       lastFrameTime = now;
-      resize();
-      gl.useProgram(program);
-      gl.uniform1f(timeLocation, elapsedTime);
-      gl.uniform2f(resolutionLocation, canvas.width, canvas.height);
-      gl.uniform2f(mouseLocation, mouseX, mouseY);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      draw();
       frameId = requestAnimationFrame(render);
     };
 
@@ -192,7 +199,11 @@ export default function HomeHeroShader() {
         canvas.addEventListener("webglcontextlost", handleContextLost, { once: true });
         panel.addEventListener("pointermove", handlePointerMove, { passive: true });
         panel.addEventListener("pointerleave", handlePointerLeave);
-        resizeObserver = new ResizeObserver(resize);
+        // Resizing clears the canvas, and this callback runs after the frame's drawing,
+        // so redraw at once; otherwise a resize would show one blank frame.
+        resizeObserver = new ResizeObserver(() => {
+          if (resize() && isActive) draw();
+        });
         resizeObserver.observe(canvas);
         resize();
         setReady(true);

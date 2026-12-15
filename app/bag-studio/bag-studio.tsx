@@ -96,11 +96,11 @@ export default function BagStudio() {
   }
 
   return (
-    <div className="mt-8 rounded-card border border-border bg-surface p-4 sm:p-6">
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
+    <div className="bg-surface p-4 ring-1 ring-border sm:p-8">
+      <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_16rem] lg:gap-12">
         <div className="min-w-0">
           <div
-            className="flex aspect-[4/3] w-full min-w-0 items-center justify-center overflow-hidden rounded-card border border-border bg-background"
+            className="flex aspect-[4/3] w-full min-w-0 items-center justify-center overflow-hidden bg-accent p-4"
             role="group"
             aria-label={`${color.name} bag concept preview`}
             tabIndex={isInteractive ? 0 : undefined}
@@ -121,7 +121,7 @@ export default function BagStudio() {
 
         <div className="min-w-0">
           <fieldset>
-            <legend className="text-base font-semibold">Concept color</legend>
+            <legend className="eyebrow text-muted">Concept color</legend>
             <div className="mt-3 grid gap-2">
               {colors.map((option, index) => (
                 <button
@@ -129,30 +129,32 @@ export default function BagStudio() {
                   type="button"
                   aria-pressed={colorIndex === index}
                   onClick={() => setColorIndex(index)}
-                  className={`flex min-h-11 items-center gap-3 rounded-card border px-3 py-2 text-left text-sm font-medium hover:bg-background ${colorIndex === index ? "border-primary bg-accent" : "border-border"}`}
+                  className={`flex min-h-12 items-center gap-3 border px-3 py-2 text-left text-sm font-medium transition-colors hover:border-primary ${colorIndex === index ? "border-primary bg-accent" : "border-foreground/60"}`}
                 >
                   <span className="h-6 w-6 shrink-0 rounded-full border border-border" style={{ backgroundColor: option.hex }} aria-hidden="true" />
                   {option.name}
+                  {/* Visible selected marker; aria-pressed already conveys the state to assistive technology. */}
+                  {colorIndex === index ? <span aria-hidden="true" className="caption ml-auto text-primary">Selected</span> : null}
                 </button>
               ))}
             </div>
           </fieldset>
 
           {!viewerRequested && !fallback && (
-            <button type="button" onClick={loadViewer} className="mt-5 min-h-11 w-full rounded-card bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+            <button type="button" onClick={loadViewer} className="btn btn-dark mt-6 w-full">
               Load 3D viewer
             </button>
           )}
 
           {isInteractive && (
             <div className="mt-5" aria-label="3D camera controls">
-              <p className="text-sm font-semibold">View controls</p>
+              <p className="eyebrow text-muted">View controls</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => moveCamera("left")} className="min-h-11 rounded-card border border-border px-2 text-sm hover:bg-background">Rotate left</button>
-                <button type="button" onClick={() => moveCamera("right")} className="min-h-11 rounded-card border border-border px-2 text-sm hover:bg-background">Rotate right</button>
-                <button type="button" onClick={() => moveCamera("zoom-in")} className="min-h-11 rounded-card border border-border px-2 text-sm hover:bg-background">Zoom in</button>
-                <button type="button" onClick={() => moveCamera("zoom-out")} className="min-h-11 rounded-card border border-border px-2 text-sm hover:bg-background">Zoom out</button>
-                <button type="button" onClick={() => moveCamera("reset")} className="col-span-2 min-h-11 rounded-card border border-border px-2 text-sm hover:bg-background">Reset view</button>
+                <button type="button" onClick={() => moveCamera("left")} className="min-h-11 border border-foreground/60 px-2 text-sm transition-colors hover:border-primary hover:bg-accent">Rotate left</button>
+                <button type="button" onClick={() => moveCamera("right")} className="min-h-11 border border-foreground/60 px-2 text-sm transition-colors hover:border-primary hover:bg-accent">Rotate right</button>
+                <button type="button" onClick={() => moveCamera("zoom-in")} className="min-h-11 border border-foreground/60 px-2 text-sm transition-colors hover:border-primary hover:bg-accent">Zoom in</button>
+                <button type="button" onClick={() => moveCamera("zoom-out")} className="min-h-11 border border-foreground/60 px-2 text-sm transition-colors hover:border-primary hover:bg-accent">Zoom out</button>
+                <button type="button" onClick={() => moveCamera("reset")} className="col-span-2 min-h-11 border border-foreground/60 px-2 text-sm transition-colors hover:border-primary hover:bg-accent">Reset view</button>
               </div>
             </div>
           )}

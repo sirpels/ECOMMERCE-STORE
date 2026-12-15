@@ -5,6 +5,9 @@ import { searchCatalogue } from "../../lib/catalogue/search";
 import type { CatalogueProduct, CategoryId } from "../../lib/catalogue/types";
 import { ProductCard } from "./product-card";
 
+const fieldClass =
+  "mt-2 block min-h-12 w-full rounded-none border-0 border-b border-foreground/60 bg-transparent px-0 text-base text-foreground transition-colors placeholder:text-muted hover:border-primary focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary";
+
 type CategoryFilter = {
   value: CategoryId;
   label: string;
@@ -38,9 +41,11 @@ export function CatalogueListing({
 
   return (
     <section aria-label="Catalogue products">
-      <div className="grid gap-4 rounded-card border border-border bg-surface p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,0.7fr)]">
+      {/* Underlined fields rather than boxed form controls, in keeping with the editorial pages.
+          The input text is 16px so phones do not zoom in on focus. */}
+      <div className={`grid gap-6 sm:items-end ${categoryFilters?.length ? "sm:grid-cols-[minmax(0,1fr)_minmax(12rem,17rem)] sm:gap-10" : ""}`}>
         <div>
-          <label htmlFor="catalogue-search" className="mb-2 block text-sm font-semibold">
+          <label htmlFor="catalogue-search" className="eyebrow block text-muted">
             {searchLabel}
           </label>
           <input
@@ -49,55 +54,59 @@ export function CatalogueListing({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search by name, style, colour..."
-            className="min-h-11 w-full rounded-card border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted focus-visible:outline-primary"
+            className={fieldClass}
           />
         </div>
         {categoryFilters?.length ? (
           <div>
-            <label htmlFor="catalogue-category" className="mb-2 block text-sm font-semibold">
+            <label htmlFor="catalogue-category" className="eyebrow block text-muted">
               Filter by category
             </label>
-            <select
-              id="catalogue-category"
-              value={category}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                setCategory(categoryFilters.find((filter) => filter.value === value)?.value ?? "all");
-              }}
-              className="min-h-11 w-full rounded-card border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-primary"
-            >
-              <option value="all">All categories</option>
-              {categoryFilters.map((filter) => (
-                <option key={filter.value} value={filter.value}>{filter.label}</option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                id="catalogue-category"
+                value={category}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  setCategory(categoryFilters.find((filter) => filter.value === value)?.value ?? "all");
+                }}
+                className={`${fieldClass} appearance-none pr-8`}
+              >
+                <option value="all">All categories</option>
+                {categoryFilters.map((filter) => (
+                  <option key={filter.value} value={filter.value}>{filter.label}</option>
+                ))}
+              </select>
+              <span aria-hidden="true" className="pointer-events-none absolute right-1 bottom-3 text-sm text-muted">
+                ↓
+              </span>
+            </div>
           </div>
         ) : null}
       </div>
 
-      <p className="mt-5 text-sm text-muted" role="status" aria-live="polite">
+      <p className="eyebrow mt-8 text-muted" role="status" aria-live="polite">
         Showing {filteredProducts.length} of {products.length} products
       </p>
 
       {filteredProducts.length > 0 ? (
-        <ul className="mt-3 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-6 grid list-none grid-cols-2 gap-x-4 gap-y-12 p-0 sm:gap-x-6 lg:grid-cols-3 lg:gap-y-16 xl:grid-cols-4">
           {filteredProducts.map((product) => (
             <li key={product.id}>
-              <ProductCard product={product} />
+              <ProductCard
+                product={product}
+                sizes="(max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 22vw"
+              />
             </li>
           ))}
         </ul>
       ) : (
-        <div className="mt-4 rounded-card border border-border bg-surface p-6 sm:p-8">
-          <h2 className="text-xl font-semibold">No products found</h2>
-          <p className="mt-2 text-sm leading-6 text-muted">
+        <div className="mt-6 border-y border-border py-16 text-center sm:py-20">
+          <h2 className="display text-[clamp(2rem,4vw,2.75rem)]">No products found</h2>
+          <p className="mx-auto mt-4 max-w-md text-base leading-7 text-muted">
             Try a different search or clear the current filters to see the catalogue.
           </p>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="mt-4 inline-flex min-h-11 items-center rounded-card bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
-          >
+          <button type="button" onClick={clearFilters} className="btn btn-outline mt-8">
             Clear search and filters
           </button>
         </div>

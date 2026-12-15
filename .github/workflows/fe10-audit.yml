@@ -6,7 +6,15 @@ on:
   workflow_dispatch:
     inputs:
       preview_url:
-        description: Optional existing Vercel preview URL for separate mobile audits
+        description: Optional deployed URL (Vercel preview or production) for separate mobile audits
+        required: false
+        type: string
+      url_label:
+        description: Required with a URL. Results folder and run label, e.g. production-old-design-baseline-e980478
+        required: false
+        type: string
+      url_commit:
+        description: Required with a URL. The commit the URL serves, e.g. e980478
         required: false
         type: string
 
@@ -64,6 +72,9 @@ jobs:
             sleep 1
           done
           if [ "$ready" -ne 1 ]; then exit 1; fi
+          # This baseline predates the catalogue (/products/mrw-01 returns 404 there), so it
+          # keeps the original FE-10 routes.
+          FE10_ROUTES=home,lace,advisor \
           FE10_SOURCE_REVISION=53f6bba27bba17d2d98c32be2a797051d8d2dd53 \
             node "$GITHUB_WORKSPACE/scripts/fe10-hosted-audit.mjs" released http://127.0.0.1:3105
       - name: Build and audit FE-10 candidate
@@ -83,15 +94,28 @@ jobs:
           if [ "$ready" -ne 1 ]; then exit 1; fi
           FE10_SOURCE_REVISION="$(git rev-parse HEAD)" \
             node scripts/fe10-hosted-audit.mjs candidate http://127.0.0.1:3106
-      - name: Audit existing Vercel preview separately when supplied
+      - name: Audit a deployed URL separately when supplied
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.preview_url != '' }}
         shell: bash
         env:
           FE10_PREVIEW_URL: ${{ inputs.preview_url }}
+          FE10_URL_LABEL: ${{ inputs.url_label }}
+          FE10_URL_COMMIT: ${{ inputs.url_commit }}
         run: |
           set -euo pipefail
-          FE10_SOURCE_REVISION="$(git rev-parse HEAD)" \
-            node scripts/fe10-hosted-audit.mjs preview "$FE10_PREVIEW_URL"
+          # The label names the results folder, so a deployment is never filed as a local build.
+          if [[ ! "$FE10_URL_LABEL" =~ ^[a-z0-9][a-z0-9-]{2,79}$ ]] || [[ "$FE10_URL_LABEL" =~ ^(released|candidate)$ ]]; then
+            echo "url_label is required with a URL: 3-80 lowercase letters, digits or hyphens, not 'released' or 'candidate'" >&2
+            exit 1
+          fi
+          # Recorded as each run's sourceRevision: the commit stated to be live at the URL,
+          # not the commit this workflow runs from.
+          if [[ ! "$FE10_URL_COMMIT" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "url_commit is required with a URL: the 7-40 character commit the URL serves" >&2
+            exit 1
+          fi
+          FE10_SOURCE_REVISION="$FE10_URL_COMMIT" \
+            node scripts/fe10-hosted-audit.mjs "$FE10_URL_LABEL" "$FE10_PREVIEW_URL"
       - name: Upload all reports, scores, settings and warnings
         if: always()
         uses: actions/upload-artifact@v4
