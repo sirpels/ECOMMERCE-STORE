@@ -6,6 +6,72 @@ import { homeHeroFragmentShader, homeHeroVertexShader } from "./home-hero-shader
 
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
 
+/**
+ * Software (CPU) WebGL renderers. They draw every frame on the processor, so this continuously
+ * animated shader keeps the page busy; the static image is shown instead.
+ * - SwiftShader: Chrome's CPU renderer (headless Chrome, CI and lab audits, blocklisted GPUs).
+ * - llvmpipe, lavapipe, softpipe: Mesa's CPU renderers (Linux without GPU drivers, virtual machines).
+ * - Microsoft Basic Render Driver: the Windows adapter used when no GPU driver is available.
+ * - "Software renderer/rasterizer": generic names, such as Apple Software Renderer.
+ */
+const SOFTWARE_RENDERER_PATTERN =
+  /swiftshader|llvmpipe|lavapipe|softpipe|basic render driver|software (?:renderer|rasterizer)/i;
+
+/** Placeholders some browsers report as RENDERER instead of the real renderer name. */
+const PLACEHOLDER_RENDERER_NAMES = new Set(["webkit webgl", "mozilla"]);
+
+export type WebGLRendererKind = "hardware" | "software" | "unknown";
+
+/** A missing name, or only a placeholder, is "unknown": it is never assumed to be hardware. */
+export function classifyWebGLRenderer(renderer: string | null | undefined): WebGLRendererKind {
+  const name = renderer?.trim();
+  if (!name || PLACEHOLDER_RENDERER_NAMES.has(name.toLowerCase())) return "unknown";
+  return SOFTWARE_RENDERER_PATTERN.test(name) ? "software" : "hardware";
+}
+
+/**
+ * The most specific renderer name the browser exposes, or null when it is hidden or unreadable.
+ * RENDERER is read first; when it is only a placeholder (as in Chrome and Safari), the
+ * WEBGL_debug_renderer_info extension is asked for the real name.
+ */
+export function readWebGLRenderer(gl: WebGLRenderingContext): string | null {
+  const named = (value: unknown) =>
+    typeof value === "string" && classifyWebGLRenderer(value) !== "unknown" ? value : null;
+
+  try {
+    const renderer = named(gl.getParameter(gl.RENDERER));
+    if (renderer) return renderer;
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    return debugInfo ? named(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Used only when the renderer name is hidden. Browsers refuse a context requested with
+ * failIfMajorPerformanceCaveat when WebGL would be software-rendered, so a refusal (or an error)
+ * keeps the static image. A browser that hides the name and ignores this flag still animates,
+ * exactly as before; hiding the name is usually a privacy setting in GPU-accelerated browsers.
+ */
+function browserReportsPerformanceCaveat() {
+  try {
+    const probe = document.createElement("canvas").getContext("webgl", { failIfMajorPerformanceCaveat: true });
+    if (!probe) return true;
+    probe.getExtension("WEBGL_lose_context")?.loseContext();
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** True when WebGL is known, or reported by the browser, to run on a GPU. */
+function isHardwareAccelerated(gl: WebGLRenderingContext) {
+  const kind = classifyWebGLRenderer(readWebGLRenderer(gl));
+  if (kind === "unknown") return !browserReportsPerformanceCaveat();
+  return kind === "hardware";
+}
+
 function compileShader(gl: WebGLRenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
   if (!shader) throw new Error("The browser could not create a homepage shader.");
@@ -177,6 +243,15 @@ export default function HomeHeroShader() {
           powerPreference: "low-power",
         });
         if (!gl) throw new Error("WebGL is unavailable.");
+
+        if (!isHardwareAccelerated(gl)) {
+          // The intended result, not an error, so nothing is logged: on a software renderer the
+          // static image stays, the same view as with reduced motion. Never retried.
+          hasFailed = true;
+          stopWatching();
+          releaseRenderer();
+          return;
+        }
 
         program = createProgram(gl);
         buffer = gl.createBuffer();
