@@ -74,8 +74,9 @@ export default function HomePage() {
             />
             <HomeHeroShader />
             <div className={styles.overlay} aria-hidden="true" />
-            {/* Sits on the image at every size: top-right on small screens, bottom-right on desktop. */}
-            <p className="caption absolute top-3 right-3 z-10 bg-black/45 px-2 py-1 text-white/90 lg:top-auto lg:right-4 lg:bottom-4 lg:bg-transparent lg:p-0 lg:text-white/80">
+            {/* Sits on the image at every size: top-right on small screens, bottom-right on desktop.
+                The black/60 backing keeps the text at least 5:1 even over pure white (WCAG 1.4.3). */}
+            <p className="caption absolute top-3 right-3 z-10 bg-black/60 px-2 py-1 text-white/90 lg:top-auto lg:right-4 lg:bottom-4">
               Illustrative editorial image
             </p>
           </div>
