@@ -76,6 +76,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const menuRef = useRef<HTMLDialogElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [condensed, setCondensed] = useState(false);
 
   // Hide the category row while scrolling down, bring it back when scrolling up.
@@ -101,6 +102,8 @@ export function SiteHeader() {
 
   function openMenu() {
     menuRef.current?.showModal();
+    // Without this, the browser focuses the unnamed scrolling container inside the dialog.
+    closeButtonRef.current?.focus();
   }
 
   function closeMenu() {
@@ -198,6 +201,7 @@ export function SiteHeader() {
           <div className="flex h-[var(--header-height)] shrink-0 items-center justify-between">
             <Wordmark onNavigate={closeMenu} />
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={closeMenu}
               className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-center"

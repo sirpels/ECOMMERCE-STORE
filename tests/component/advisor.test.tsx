@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdvisorChat from "../../app/advisor/advisor-chat";
@@ -214,6 +214,82 @@ describe("Advisor conversation and composer", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
     expect(chat.sendMessage).toHaveBeenCalledExactlyOnceWith({ text: "How does linen feel?" });
     expect(composer).toHaveValue("");
+  });
+
+  describe("focus after a reply ends", () => {
+    // Sends by keyboard: focus moves from the composer to Send, Enter submits, Send becomes Stop.
+    async function sendByKeyboard() {
+      const user = userEvent.setup();
+      const view = render(<AdvisorChat />);
+      const composer = screen.getByRole("textbox", { name: "Your fabric or style question" });
+      await user.click(composer);
+      await user.keyboard("Which lace suits a wedding?");
+      await user.tab();
+      expect(screen.getByRole("button", { name: "Send" })).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(chat.sendMessage).toHaveBeenCalledExactlyOnceWith({ text: "Which lace suits a wedding?" });
+      const question = message("u1", "user", "Which lace suits a wedding?");
+      chat.messages = [question];
+      chat.status = "submitted";
+      view.rerender(<AdvisorChat />);
+      expect(screen.getByRole("button", { name: "Stop" })).toHaveFocus();
+      return { user, view, composer, question };
+    }
+
+    it("returns focus to the composer when a reply fails", async () => {
+      const { view, composer, question } = await sendByKeyboard();
+      const partial = message("a1", "assistant", "Partial");
+      chat.messages = [question, partial];
+      chat.status = "ready";
+      act(() => {
+        chat.onError?.(new Error("Transport failed"));
+        chat.onFinish?.({ message: partial, messages: chat.messages, isAbort: false, isError: true, finishReason: "error" });
+      });
+      view.rerender(<AdvisorChat />);
+      expect(screen.getByRole("alert", { name: "Advisor response issue" })).toBeVisible();
+      await waitFor(() => expect(composer).toHaveFocus());
+    });
+
+    it("returns focus to the composer when a reply completes", async () => {
+      const { view, composer, question } = await sendByKeyboard();
+      const answer = message("a1", "assistant", "Consider a cord lace.");
+      chat.messages = [question, answer];
+      chat.status = "ready";
+      act(() => chat.onFinish?.({ message: answer, messages: chat.messages, isAbort: false, isError: false, finishReason: "stop" }));
+      view.rerender(<AdvisorChat />);
+      await waitFor(() => expect(composer).toHaveFocus());
+    });
+
+    it("does not move focus when the user has moved elsewhere during the reply", async () => {
+      const { user, view, composer, question } = await sendByKeyboard();
+      await user.tab({ shift: true }); // The composer is disabled, so focus leaves the form.
+      const elsewhere = document.activeElement;
+      expect(elsewhere).not.toBe(document.body);
+      expect(elsewhere).not.toBe(composer);
+      const answer = message("a1", "assistant", "Consider a cord lace.");
+      chat.messages = [question, answer];
+      chat.status = "ready";
+      act(() => chat.onFinish?.({ message: answer, messages: chat.messages, isAbort: false, isError: false, finishReason: "stop" }));
+      view.rerender(<AdvisorChat />);
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(elsewhere).toHaveFocus();
+    });
+
+    it("does not move focus when the user has clicked away from the controls during the reply", async () => {
+      const { user, view, composer, question } = await sendByKeyboard();
+      // Clicking non-focusable text moves focus to the page body, as a deliberate choice.
+      await user.click(screen.getByText("Up to 2,000 characters. Chats are not saved."));
+      expect(document.body).toHaveFocus();
+      const answer = message("a1", "assistant", "Consider a cord lace.");
+      chat.messages = [question, answer];
+      chat.status = "ready";
+      act(() => chat.onFinish?.({ message: answer, messages: chat.messages, isAbort: false, isError: false, finishReason: "stop" }));
+      view.rerender(<AdvisorChat />);
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(composer).not.toHaveFocus();
+    });
   });
 
   it("fills an editable example without sending it", async () => {

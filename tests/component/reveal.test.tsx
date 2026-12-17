@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Reveal } from "../../app/components/reveal";
@@ -175,6 +178,81 @@ describe("Reveal scroll animation", () => {
       unmount();
 
       expect(observer.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    describe("keyboard focus (WCAG 2.4.7)", () => {
+      function renderWithLink() {
+        const view = render(<Reveal><a href="/shop">Shop all pieces</a></Reveal>);
+        return { wrapper: view.container.firstElementChild as HTMLElement, link: screen.getByRole("link", { name: "Shop all pieces" }) };
+      }
+
+      it("shows hidden content at once when Tab moves focus into it", async () => {
+        const user = userEvent.setup();
+        const { wrapper, link } = renderWithLink();
+        const [observer] = TestIntersectionObserver.instances;
+        observer.report({ top: 1400 });
+        expect(wrapper).toHaveAttribute("data-reveal", "pending");
+
+        await user.tab();
+
+        expect(link).toHaveFocus();
+        // globals.css shows "shown" content at once (see the stylesheet test below).
+        expect(wrapper).toHaveAttribute("data-reveal", "shown");
+        expect(observer.disconnect).toHaveBeenCalledTimes(1);
+        observer.report({ top: 700, isIntersecting: true });
+        expect(wrapper).toHaveAttribute("data-reveal", "shown");
+      });
+
+      it("ends a fade that is still running when Tab moves focus into it", async () => {
+        const user = userEvent.setup();
+        const { wrapper, link } = renderWithLink();
+        const [observer] = TestIntersectionObserver.instances;
+        observer.report({ top: 1400 });
+        observer.report({ top: 700, isIntersecting: true });
+        expect(wrapper).toHaveAttribute("data-reveal", "in");
+
+        await user.tab();
+
+        expect(link).toHaveFocus();
+        expect(wrapper).toHaveAttribute("data-reveal", "shown");
+      });
+
+      it("never hides content that already holds focus when it is first measured", async () => {
+        const user = userEvent.setup();
+        const { wrapper, link } = renderWithLink();
+        const [observer] = TestIntersectionObserver.instances;
+        await user.tab();
+        expect(link).toHaveFocus();
+
+        observer.report({ top: 1400 });
+
+        expect(wrapper).not.toHaveAttribute("data-reveal");
+        expect(observer.disconnect).toHaveBeenCalled();
+      });
+
+      it("styles the shown state so a running fade ends at once and nothing is hidden", () => {
+        // jsdom does not load globals.css, so the rules are checked as text.
+        const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
+        const rules = [...css.matchAll(/([^{}]*data-reveal="shown"[^{}]*)\{([^}]*)\}/g)];
+        expect(rules).toHaveLength(1);
+        const [, selector, body] = rules[0];
+        // A running opacity/transform transition keeps going unless transitions are turned off.
+        expect(selector.replace(/\/\*[\s\S]*?\*\//g, "").split(",").map((part) => part.trim()))
+          .toEqual(['[data-reveal="shown"]', '[data-reveal="shown"] .reveal-image', '[data-reveal="shown"] .reveal-image > img']);
+        expect(body.trim()).toBe("transition: none;");
+        // Only "pending" hides content.
+        expect(css).not.toMatch(/data-reveal="shown"[^{]*\{[^}]*(opacity|transform|clip-path)/);
+      });
+
+      it("leaves content above the fold untouched when it receives focus", async () => {
+        const user = userEvent.setup();
+        const { wrapper } = renderWithLink();
+        TestIntersectionObserver.instances[0].report({ top: 400 });
+
+        await user.tab();
+
+        expect(wrapper).not.toHaveAttribute("data-reveal");
+      });
     });
 
     it("does not measure layout while mounting", () => {

@@ -118,6 +118,10 @@ export default function AdvisorChat() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Send and Stop share one button node, which becomes disabled when a reply ends.
+  const actionButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusAfterResponse = useRef(false);
+  const wasBusy = useRef(false);
   const pinnedRef = useRef(true);
   const previousTopRef = useRef(0);
   const touchYRef = useRef(0);
@@ -222,6 +226,38 @@ export default function AdvisorChat() {
     return () => clearTimeout(timer);
   }, [busy]);
   useEffect(() => {
+    if (!busy) return;
+    // Moving focus or clicking elsewhere while a reply runs is deliberate; keep that choice.
+    function userMovedOn(event: Event) {
+      if (event.target !== actionButtonRef.current) restoreFocusAfterResponse.current = false;
+    }
+    document.addEventListener("focusin", userMovedOn);
+    document.addEventListener("pointerdown", userMovedOn);
+    return () => {
+      document.removeEventListener("focusin", userMovedOn);
+      document.removeEventListener("pointerdown", userMovedOn);
+    };
+  }, [busy]);
+  useEffect(() => {
+    if (busy) {
+      wasBusy.current = true;
+      return;
+    }
+    if (!wasBusy.current) return;
+    wasBusy.current = false;
+    const restore = restoreFocusAfterResponse.current;
+    restoreFocusAfterResponse.current = false;
+    // A deliberate Stop already returns focus to the composer.
+    if (!restore || intentionalStop.current) return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      const focusLost = !active || active === document.body || active === actionButtonRef.current ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (focusLost) inputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [busy]);
+  useEffect(() => {
     if (!currentFailure?.failure.retryAt) return;
     const retryAt = currentFailure.failure.retryAt;
     const timer = setInterval(() => {
@@ -245,6 +281,7 @@ export default function AdvisorChat() {
       (currentFailure.failure.retryAt ?? 0) > Date.now() : !text) return;
     requestLock.current = true; // Synchronous: two clicks in one render cannot race.
     intentionalStop.current = false;
+    restoreFocusAfterResponse.current = true;
     pendingError.current = null;
     suppressAnnouncement.current = false;
     if (announcementTimer.current) clearTimeout(announcementTimer.current);
@@ -424,7 +461,7 @@ export default function AdvisorChat() {
           <textarea ref={inputRef} id="advisor-message" value={input} onChange={(event) => setInput(event.target.value)} maxLength={2000} rows={3} disabled={busy || stopping} aria-describedby="advisor-input-help" className="block w-full resize-y border border-foreground/60 bg-background p-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60" />
           <div className="mt-3 flex items-center justify-between gap-3">
             <p id="advisor-input-help" className="text-xs text-muted">Up to 2,000 characters. Chats are not saved.</p>
-            {busy || stopping ? <button type="button" onClick={() => void stopResponse()} disabled={stopping} className="btn btn-outline shrink-0">{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!input.trim() || !online} className="btn btn-dark shrink-0">Send</button>}
+            {busy || stopping ? <button ref={actionButtonRef} type="button" onClick={() => void stopResponse()} disabled={stopping} className="btn btn-outline shrink-0">{stopping ? "Stopping…" : "Stop"}</button> : <button ref={actionButtonRef} type="submit" disabled={!input.trim() || !online} className="btn btn-dark shrink-0">Send</button>}
           </div>
         </form>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { searchCatalogue } from "../../lib/catalogue/search";
 import type { CatalogueProduct, CategoryId } from "../../lib/catalogue/types";
 import { ProductCard } from "./product-card";
@@ -26,6 +26,7 @@ export function CatalogueListing({
 }: CatalogueListingProps) {
   const [category, setCategory] = useState<CategoryId | "all">("all");
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const matchingIds = query.trim()
     ? new Set(searchCatalogue(query).products.map((product) => product.id))
     : null;
@@ -37,6 +38,8 @@ export function CatalogueListing({
   function clearFilters() {
     setCategory("all");
     setQuery("");
+    // The Clear button disappears with the empty state, so keep keyboard focus on the search.
+    searchRef.current?.focus();
   }
 
   return (
@@ -49,6 +52,7 @@ export function CatalogueListing({
             {searchLabel}
           </label>
           <input
+            ref={searchRef}
             id="catalogue-search"
             type="search"
             value={query}

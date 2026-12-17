@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FabricsPage from "../../app/fabrics/page";
 import ShopPage from "../../app/shop/page";
@@ -48,6 +49,22 @@ describe("storefront listings", () => {
 
     expect(screen.getByRole("heading", { name: "No products found" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
+    expect(screen.getAllByRole("article")).toHaveLength(30);
+  });
+
+  it("returns keyboard focus to the search after clearing by keyboard", async () => {
+    const user = userEvent.setup();
+    render(ShopPage());
+    const search = screen.getByRole("searchbox", { name: "Search finished fashion" });
+    await user.click(search);
+    await user.keyboard("no matching product");
+    const clear = screen.getByRole("button", { name: "Clear search and filters" });
+    for (let step = 0; step < 5 && document.activeElement !== clear; step += 1) await user.tab();
+    expect(clear).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("button", { name: "Clear search and filters" })).not.toBeInTheDocument();
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
     expect(screen.getAllByRole("article")).toHaveLength(30);
   });
 
@@ -101,6 +118,23 @@ describe("storefront product details", () => {
     const message = new URL(link.getAttribute("href")!).searchParams.get("text");
     expect(message).toContain("fab-01");
     expect(message).toContain(product!.name);
+  });
+
+  it.each([
+    ["mrw-01", "Enquire on WhatsApp", "Enquire on WhatsApp about Classic Senator Set (opens in a new tab)"],
+    ["fab-01", "Check Current Price on WhatsApp", null],
+  ])("says the %s WhatsApp link opens in a new tab, starting with its visible text", async (id, visible, expectedName) => {
+    const user = userEvent.setup();
+    const product = getProduct(id)!;
+    render(<ProductDetail product={product} />);
+    const name = expectedName ?? `Check current price on WhatsApp about ${product.name} (opens in a new tab)`;
+    const link = screen.getByRole("link", { name });
+    for (let step = 0; step < 40 && document.activeElement !== link; step += 1) await user.tab();
+    expect(link).toHaveFocus();
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveTextContent(visible);
+    // WCAG 2.5.3: the accessible name begins with the visible label.
+    expect(name.toLowerCase().startsWith(visible.toLowerCase())).toBe(true);
   });
 
   it("renders Next's not-found path for an unknown product id", async () => {

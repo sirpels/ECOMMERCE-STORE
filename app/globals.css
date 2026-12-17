@@ -178,6 +178,11 @@
     transition: transform 1600ms var(--ease-out);
     transition-delay: var(--reveal-delay, 0ms);
   }
+  /* Keyboard focus moved into the content (Reveal sets "shown"): end any fade still running,
+     so the focused element and its focus ring are fully visible at once (WCAG 2.4.7). */
+  [data-reveal="shown"], [data-reveal="shown"] .reveal-image, [data-reveal="shown"] .reveal-image > img {
+    transition: none;
+  }
 
   /* Hero entrance on first paint. */
   .rise { animation: rise 1000ms var(--ease-out) both; animation-delay: var(--rise-delay, 0ms); }

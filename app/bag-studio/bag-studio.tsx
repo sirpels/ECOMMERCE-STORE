@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Component, useState, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { BagConceptIllustration } from "@/app/components/bag-concept-illustration";
 import type { CameraAction } from "./bag-viewer";
 
@@ -68,8 +68,18 @@ export default function BagStudio() {
   const [cameraAction, setCameraAction] = useState<CameraAction | null>(null);
   const color = colors[colorIndex];
   const isInteractive = viewerRequested && !fallback;
+  const previewRef = useRef<HTMLDivElement>(null);
+  const focusPreviewAfterLoad = useRef(false);
+
+  // The Load button disappears once used, so move keyboard focus to the preview it changed.
+  useEffect(() => {
+    if (!focusPreviewAfterLoad.current || (!viewerRequested && !fallback)) return;
+    focusPreviewAfterLoad.current = false;
+    previewRef.current?.focus();
+  }, [viewerRequested, fallback]);
 
   function loadViewer() {
+    focusPreviewAfterLoad.current = true;
     const reason = fallbackReason();
     if (reason) {
       setFallback(reason);
@@ -100,10 +110,12 @@ export default function BagStudio() {
       <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_16rem] lg:gap-12">
         <div className="min-w-0">
           <div
+            ref={previewRef}
             className="flex aspect-[4/3] w-full min-w-0 items-center justify-center overflow-hidden bg-accent p-4"
             role="group"
             aria-label={`${color.name} bag concept preview`}
-            tabIndex={isInteractive ? 0 : undefined}
+            // In the static fallback the preview takes focus from the script only (-1), not from Tab.
+            tabIndex={isInteractive ? 0 : fallback ? -1 : undefined}
             onKeyDown={handleViewerKeyDown}
           >
             {isInteractive ? (

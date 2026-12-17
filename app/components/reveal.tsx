@@ -36,8 +36,9 @@ export function Reveal({ children, className, delay = 0 }: RevealProps) {
         if (isFirstCallback) {
           isFirstCallback = false;
           const foldLine = entry.rootBounds?.bottom ?? window.innerHeight * 0.92;
-          // Content that starts above the fold (or above the viewport) is left untouched.
-          if (entry.boundingClientRect.top < foldLine) {
+          // Content that starts above the fold (or above the viewport), or that already holds
+          // focus, is left untouched.
+          if (entry.boundingClientRect.top < foldLine || element.contains(document.activeElement)) {
             observer.disconnect();
             return;
           }
@@ -51,8 +52,19 @@ export function Reveal({ children, className, delay = 0 }: RevealProps) {
       },
       { rootMargin: "0px 0px -8% 0px" },
     );
+    // Keyboard focus can land on hidden or still-fading content (WCAG 2.4.7). Show it at once:
+    // globals.css gives "shown" no hiding styles and turns off any fade that is still running.
+    function showFocusedContent() {
+      if (!element || !element.dataset.reveal || element.dataset.reveal === "shown") return;
+      observer.disconnect();
+      element.dataset.reveal = "shown";
+    }
+    element.addEventListener("focusin", showFocusedContent);
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("focusin", showFocusedContent);
+    };
   }, []);
 
   const style = delay ? ({ "--reveal-delay": `${delay}ms` } as CSSProperties) : undefined;

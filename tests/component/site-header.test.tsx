@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SiteHeader } from "../../app/components/site-header";
 
@@ -83,6 +84,28 @@ describe("site header", () => {
     expect(within(menu).getByRole("link", { name: "Fabric & Style Advisor" })).toHaveAttribute("href", "/advisor");
 
     fireEvent.click(within(menu).getByRole("button", { name: "Close menu" }));
+
+    expect(screen.queryByRole("dialog", { name: "Site menu" })).not.toBeInTheDocument();
+    expect(menuButton).toHaveFocus();
+  });
+
+  it("opens the mobile menu by keyboard with focus on its Close button, then returns focus to Menu", async () => {
+    const user = userEvent.setup();
+    render(<SiteHeader />);
+    const menuButton = screen.getByRole("button", { name: "Menu" });
+    for (let step = 0; step < 8 && document.activeElement !== menuButton; step += 1) await user.tab();
+    expect(menuButton).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+
+    const menu = screen.getByRole("dialog", { name: "Site menu" });
+    const close = within(menu).getByRole("button", { name: "Close menu" });
+    expect(close).toHaveFocus();
+    await user.tab();
+    expect(within(menu).getByRole("link", { name: "Shop" })).toHaveFocus();
+
+    close.focus();
+    await user.keyboard("{Enter}");
 
     expect(screen.queryByRole("dialog", { name: "Site menu" })).not.toBeInTheDocument();
     expect(menuButton).toHaveFocus();

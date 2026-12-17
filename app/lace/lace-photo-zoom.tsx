@@ -27,7 +27,8 @@ export function LacePhotoZoom() {
         ref={previewRef}
         type="button"
         onClick={openImage}
-        aria-label="Enlarge the lace photograph to inspect its embroidery"
+        // Starts with the visible caption, so speech users can say "Inspect embroidery" (WCAG 2.5.3).
+        aria-label="Inspect embroidery: enlarge the lace photograph"
         className="group relative flex aspect-[4/5] w-full min-w-0 items-center justify-center overflow-hidden bg-accent focus-visible:outline-3"
       >
         <Image

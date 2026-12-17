@@ -112,11 +112,11 @@ export function ProductDetail({ product }: { product: CatalogueProduct }) {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`${isFabric ? "Check current price on WhatsApp" : "Enquire on WhatsApp"} about ${product.name}`}
+                aria-label={`${isFabric ? "Check current price on WhatsApp" : "Enquire on WhatsApp"} about ${product.name} (opens in a new tab)`}
                 className="btn btn-dark w-full"
               >
                 {isFabric ? "Check Current Price on WhatsApp" : "Enquire on WhatsApp"}
-                <span className="sr-only"> about {product.name}</span>
+                <span className="sr-only"> about {product.name} (opens in a new tab)</span>
               </a>
             ) : (
               <p className="text-sm text-muted" role="status">

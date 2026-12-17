@@ -16,7 +16,7 @@ test("skip link moves focus past navigation and the lace dialog restores focus",
 
   await page.getByRole("link", { name: "Explore Lace" }).click();
   expect(await fitsViewport()).toBe(true);
-  const photo = page.getByRole("button", { name: "Enlarge the lace photograph to inspect its embroidery" });
+  const photo = page.getByRole("button", { name: "Inspect embroidery: enlarge the lace photograph" });
   await photo.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Enlarged lace photograph" })).toBeVisible();
