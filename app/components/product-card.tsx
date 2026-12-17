@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CatalogueProduct } from "../../lib/catalogue";
 import { CatalogueImage } from "./catalogue-image";
+import { Price } from "./price";
 
 function getImage(product: CatalogueProduct) {
   if ("model" in product.images) {
@@ -10,14 +11,6 @@ function getImage(product: CatalogueProduct) {
     return { src: product.images.product, alt: `Product image for ${product.name}` };
   }
   return { src: product.images.detail, alt: `Fabric detail image for ${product.name}` };
-}
-
-function formatPrice(amount: number, currency: string) {
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount);
 }
 
 export function getCategoryLabel(product: CatalogueProduct) {
@@ -69,7 +62,7 @@ export function ProductCard({ product, headingLevel = 2, sizes }: ProductCardPro
           {"price" in product ? (
             <p className="mt-3 text-sm">
               <span className="text-muted">Illustrative price:</span>{" "}
-              <span className="font-medium">{formatPrice(product.price.amount, product.price.currency)}</span>
+              <span className="font-medium"><Price amount={product.price.amount} currency={product.price.currency} /></span>
             </p>
           ) : (
             <p className="mt-3 text-sm text-muted">Current price confirmed on WhatsApp enquiry</p>

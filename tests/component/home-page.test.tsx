@@ -21,6 +21,10 @@ describe("home page", () => {
 
     const spotlight = getProduct("mrw-01")!;
     expect(screen.getByRole("link", { name: `View the piece: ${spotlight.name}` })).toHaveAttribute("href", "/products/mrw-01");
+    // The spotlight price keeps its text; only the ₦ symbol sits in the system-font span.
+    const spotlightPrice = screen.getByText("Illustrative price").nextElementSibling!;
+    expect(spotlightPrice.textContent).toMatch(/^₦45,000/);
+    expect(spotlightPrice.querySelector(".currency-symbol")?.textContent).toBe("₦");
 
     const selected = screen.getByRole("region", { name: "Selected pieces" });
     expect(within(selected).getAllByRole("article")).toHaveLength(4);

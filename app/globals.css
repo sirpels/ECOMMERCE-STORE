@@ -108,6 +108,13 @@
     line-height: 1.02;
   }
 
+  /* The ₦ in Inter prices (see <Price> in app/components/price.tsx). It is outside the self-hosted
+     Latin subsets, so Inter would download its Latin Extended file (about 83 KiB) for this one
+     glyph. These are the system fonts already listed after Inter in --font-sans.
+     line-height: 1 stops a taller system font from making the price line taller.
+     The product page's large Cormorant price is plain text (formatPrice), not this span. */
+  .currency-symbol { font-family: ui-sans-serif, system-ui, sans-serif; line-height: 1; }
+
   /* Buttons: square, letter-spaced, quiet. */
   .btn {
     display: inline-flex;

@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import styles from "./home-hero.module.css";
 import HomeHeroShader from "./home-hero-shader";
+import { Price } from "./components/price";
 import { ProductCard } from "./components/product-card";
 import { Reveal } from "./components/reveal";
 import { getProduct } from "@/lib/catalogue/data";
@@ -42,10 +43,6 @@ const collections = [
 ] as const;
 
 const advisorTopics = ["Occasion and dress code", "Climate and breathability", "Fabric weight and weave", "Sewing considerations"];
-
-function formatPrice(amount: number, currency: string) {
-  return new Intl.NumberFormat("en-NG", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
-}
 
 function delay(ms: number) {
   return { "--rise-delay": `${ms}ms` } as CSSProperties;
@@ -242,7 +239,7 @@ export default function HomePage() {
                 <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-4">
                   <dt className="text-muted">Illustrative price</dt>
                   <dd>
-                    {formatPrice(spotlight.price.amount, spotlight.price.currency)}
+                    <Price amount={spotlight.price.amount} currency={spotlight.price.currency} />
                     <span className="mt-1 block text-xs leading-5 text-muted">Demonstration only; not a confirmed business price.</span>
                   </dd>
                 </div>

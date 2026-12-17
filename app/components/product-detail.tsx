@@ -8,15 +8,8 @@ import { getProductsByCategory } from "../../lib/catalogue/data";
 import { buildWhatsAppUrl, resolveWhatsAppNumber } from "../../lib/whatsapp";
 import { chipStyle } from "./catalogue-colours";
 import { CatalogueImage } from "./catalogue-image";
+import { formatPrice } from "./price";
 import { getCategoryLabel, ProductCard } from "./product-card";
-
-function formatPrice(amount: number, currency: string) {
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
 
 function getImages(product: CatalogueProduct) {
   if ("model" in product.images) {
