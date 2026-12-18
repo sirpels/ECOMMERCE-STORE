@@ -2,6 +2,9 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import ShopPage from "../../app/shop/page";
 import BagsPage from "../../app/bags/page";
+import CatalogueMatchResult, { type CatalogueMatchPart } from "../../app/advisor/catalogue-match-result";
+import { CATALOGUE_RECOMMENDATION_DISCLAIMER } from "../../lib/ai/catalogue-recommendations";
+import { getProduct } from "../../lib/catalogue/data";
 
 /** Visible text of an element, as a sighted user reads it (sr-only text and hidden parts excluded). */
 function visibleText(element: Element) {
@@ -36,5 +39,47 @@ describe("Label in Name (WCAG 2.5.3)", () => {
     const heading = within(link).getByRole("heading", { name: "Studio Tote Concept" });
     expect(name.startsWith(visibleText(heading))).toBe(true);
     expect(name).toContain(visibleText(within(link).getByText("Explore in 3D")));
+  });
+
+  it("names every Advisor match-card link by its visible action and product heading", () => {
+    const products = ["mrw-01", "wrw-01", "wb-01"].map((id) => {
+      const product = getProduct(id);
+      if (!product) throw new Error(`Expected catalogue product ${id}.`);
+      return product;
+    });
+    const part = {
+      type: "tool-findCatalogueProducts",
+      toolCallId: "label-in-name-call",
+      state: "output-available",
+      input: { query: "occasion outfit" },
+      output: {
+        kind: "catalogue-search-results",
+        query: "occasion outfit",
+        status: "matches",
+        matches: products.map(({ id, name, category, description, colours }) => ({ id, name, category, description, colours: [...colours] })),
+        source: "catalogue-data",
+        disclaimer: CATALOGUE_RECOMMENDATION_DISCLAIMER,
+      },
+    } as CatalogueMatchPart;
+    render(<CatalogueMatchResult part={part} active={false} />);
+
+    const region = screen.getByRole("region", { name: "Catalogue matches" });
+    const links = within(region).getAllByRole("link");
+    expect(links).toHaveLength(3);
+
+    const names = new Set<string>();
+    for (const [index, link] of links.entries()) {
+      const name = (link.getAttribute("aria-label") ?? "").toLowerCase();
+      const action = visibleText(within(link).getByText("View catalogue details"));
+      const heading = visibleText(within(link).getByRole("heading"));
+      expect(action).toBe("view catalogue details");
+      expect(heading).toBe(products[index].name.toLowerCase());
+      expect(link).toHaveAccessibleName(`View catalogue details for ${products[index].name}`);
+      expect(name.startsWith(action)).toBe(true);
+      expect(name).toContain(heading);
+      expect(link).toHaveAttribute("href", `/products/${products[index].id}`);
+      names.add(name);
+    }
+    expect(names.size).toBe(3); // each link has a unique name
   });
 });

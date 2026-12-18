@@ -472,7 +472,7 @@ describe("Advisor conversation and composer", () => {
     expect(within(region).getByRole("heading", { name: catalogueProduct.name })).toBeVisible();
     expect(within(region).getByText(catalogueProduct.description)).toBeVisible();
     expect(within(region).queryByText("Forged model name")).not.toBeInTheDocument();
-    expect(within(region).getByRole("link", { name: `View ${catalogueProduct.name} details` })).toHaveAttribute("href", "/products/mrw-01");
+    expect(within(region).getByRole("link", { name: `View catalogue details for ${catalogueProduct.name}` })).toHaveAttribute("href", "/products/mrw-01");
     expect(within(region).getByText(CATALOGUE_RECOMMENDATION_DISCLAIMER)).toBeVisible();
     expect(within(region).getByRole("status")).toHaveTextContent("1 catalogue match found");
   });

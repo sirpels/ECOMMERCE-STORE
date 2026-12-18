@@ -35,7 +35,7 @@ function MatchCard({ product }: { product: CatalogueProduct }) {
   const image = productImage(product);
   return <li>
     <article className="overflow-hidden border border-border bg-background">
-      <Link href={`/products/${encodeURIComponent(product.id)}`} aria-label={`View ${product.name} details`} className="group block focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary sm:grid sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+      <Link href={`/products/${encodeURIComponent(product.id)}`} aria-label={`View catalogue details for ${product.name}`} className="group block focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary sm:grid sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
         <CatalogueImage src={image.src} alt={image.alt} sizes="(max-width: 640px) 90vw, 12rem" swatch={{ colours: product.colours, name: product.name, label: categoryLabel(product) }} />
         <div className="p-4">
           <p className="eyebrow text-muted">{categoryLabel(product)}</p>
