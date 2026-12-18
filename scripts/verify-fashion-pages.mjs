@@ -172,7 +172,7 @@ for (const width of widths) {
   const result = await documentWidth(page);
   assert.ok(result.document <= result.viewport, `Lace page overflows at ${width}px: ${result.document}px`);
   assert.equal(await page.locator("canvas").count(), 0, "Lace page must not mount a 3D canvas.");
-  await page.getByRole("button", { name: "Enlarge the lace photograph to inspect its embroidery" }).click();
+  await page.getByRole("button", { name: "Inspect embroidery: enlarge the lace photograph" }).click();
   const mobileDialog = page.getByRole("dialog", { name: "Enlarged lace photograph" });
   const controlsInside = await mobileDialog.getByRole("button").evaluateAll((buttons) => buttons.every((button) => {
     const box = button.getBoundingClientRect();
@@ -201,7 +201,7 @@ lacePage.on("request", (request) => {
 });
 await lacePage.goto(`${origin}/lace`, { waitUntil: "networkidle" });
 const laceTransfer = await transfer(lacePage);
-const opener = lacePage.getByRole("button", { name: "Enlarge the lace photograph to inspect its embroidery" });
+const opener = lacePage.getByRole("button", { name: "Inspect embroidery: enlarge the lace photograph" });
 await opener.click();
 const dialog = lacePage.getByRole("dialog", { name: "Enlarged lace photograph" });
 await dialog.waitFor({ state: "visible" });

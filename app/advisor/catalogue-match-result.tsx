@@ -34,12 +34,12 @@ function PendingInput({ input }: { input: Partial<CatalogueLookupInput> }) {
 function MatchCard({ product }: { product: CatalogueProduct }) {
   const image = productImage(product);
   return <li>
-    <article className="overflow-hidden rounded-card border border-border bg-background">
-      <Link href={`/products/${encodeURIComponent(product.id)}`} aria-label={`View ${product.name} details`} className="group block focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary">
-        <CatalogueImage src={image.src} alt={image.alt} />
+    <article className="overflow-hidden border border-border bg-background">
+      <Link href={`/products/${encodeURIComponent(product.id)}`} aria-label={`View catalogue details for ${product.name}`} className="group block focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary sm:grid sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+        <CatalogueImage src={image.src} alt={image.alt} sizes="(max-width: 640px) 90vw, 12rem" swatch={{ colours: product.colours, name: product.name, label: categoryLabel(product) }} />
         <div className="p-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{categoryLabel(product)}</p>
-          <h4 className="mt-2 font-semibold group-hover:text-primary">{product.name}</h4>
+          <p className="eyebrow text-muted">{categoryLabel(product)}</p>
+          <h4 className="display mt-2 text-xl group-hover:text-primary">{product.name}</h4>
           <p className="mt-2 text-sm leading-6">{product.description}</p>
           {"material" in product && <p className="mt-2 text-sm leading-6"><span className="font-semibold">Illustrative material concept: </span>{product.material}</p>}
           {product.colours.length > 0 && <p className="mt-2 text-sm"><span className="font-semibold">Colours: </span>{product.colours.join(", ")}</p>}

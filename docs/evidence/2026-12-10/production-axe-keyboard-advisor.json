@@ -1,0 +1,491 @@
+{
+  "startedAt": "2026-12-10T12:04:59.505Z",
+  "base": "https://ecommerce-store-gamma-sable.vercel.app",
+  "pages": [
+    {
+      "width": 375,
+      "route": "/",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "From Fabric to Finished Elegance."
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": [
+          "color-contrast"
+        ]
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 375,
+      "route": "/shop",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Shop"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 27,
+        "incomplete": [
+          "color-contrast"
+        ]
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 375,
+      "route": "/fabrics",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Fabrics"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 26,
+        "incomplete": [
+          "color-contrast"
+        ]
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 375,
+      "route": "/products/mrw-01",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Classic Senator Set"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": [
+              ".bg-accent\\/50"
+            ]
+          }
+        ],
+        "passes": 22,
+        "incomplete": []
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 375,
+      "route": "/products/fab-02",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "French Lace"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": [
+              ".bg-accent\\/50"
+            ]
+          }
+        ],
+        "passes": 23,
+        "incomplete": [
+          "color-contrast"
+        ]
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 375,
+      "route": "/advisor",
+      "status": 200,
+      "title": "Fabric & Style Advisor | Atelier Placeholder",
+      "h1": [
+        "Fabric & Style Advisor"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 22,
+        "incomplete": []
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 375,
+      "route": "/lace",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Lace collection"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": [
+          "color-contrast"
+        ]
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 375,
+      "route": "/bag-studio",
+      "status": 200,
+      "title": "3D Bag Color Studio | Atelier Placeholder",
+      "h1": [
+        "3D Bag Color Studio"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 22,
+        "incomplete": []
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 375,
+      "route": "/men",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Men’s collection"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 18,
+        "incomplete": []
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 375,
+      "route": "/health",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Health check"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 20,
+        "incomplete": []
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 1440,
+      "route": "/",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "From Fabric to Finished Elegance."
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": [
+          "color-contrast"
+        ]
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 1440,
+      "route": "/shop",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Shop"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 27,
+        "incomplete": [
+          "color-contrast"
+        ]
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 1440,
+      "route": "/fabrics",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Fabrics"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 25,
+        "incomplete": [
+          "color-contrast"
+        ]
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 1440,
+      "route": "/products/mrw-01",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Classic Senator Set"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": [
+              ".bg-accent\\/50"
+            ]
+          }
+        ],
+        "passes": 22,
+        "incomplete": []
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 1440,
+      "route": "/products/fab-02",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "French Lace"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": [
+              ".bg-accent\\/50"
+            ]
+          }
+        ],
+        "passes": 23,
+        "incomplete": [
+          "color-contrast"
+        ]
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 1440,
+      "route": "/advisor",
+      "status": 200,
+      "title": "Fabric & Style Advisor | Atelier Placeholder",
+      "h1": [
+        "Fabric & Style Advisor"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 22,
+        "incomplete": []
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 1440,
+      "route": "/lace",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Lace collection"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": [
+          "color-contrast"
+        ]
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 1440,
+      "route": "/bag-studio",
+      "status": 200,
+      "title": "3D Bag Color Studio | Atelier Placeholder",
+      "h1": [
+        "3D Bag Color Studio"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 22,
+        "incomplete": []
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 1440,
+      "route": "/men",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Men’s collection"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 18,
+        "incomplete": []
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 1440,
+      "route": "/health",
+      "status": 200,
+      "title": "Atelier Placeholder",
+      "h1": [
+        "Health check"
+      ],
+      "headingSkips": [],
+      "overflowX": 0,
+      "lang": "en",
+      "hasMain": true,
+      "axe": {
+        "violations": [],
+        "passes": 20,
+        "incomplete": []
+      },
+      "pageErrors": []
+    }
+  ],
+  "keyboard": {
+    "firstTab": {
+      "text": "Skip to main content",
+      "visibleOnScreen": true,
+      "outline": "solid 3px",
+      "boxShadow": "rgba(0, 0, 0, 0.2) 0px 2px 12px 0px"
+    },
+    "afterEnterFocus": "main-content",
+    "nextStops": [
+      {
+        "name": "Explore Lace",
+        "focusIndicator": "outline 3px solid"
+      },
+      {
+        "name": "Have It Made — open a WhatsApp tailoring",
+        "focusIndicator": "outline 3px solid"
+      },
+      {
+        "name": "System health",
+        "focusIndicator": "outline 3px solid"
+      },
+      {
+        "name": "Skip to main contentAtelier PlaceholderS",
+        "focusIndicator": "NONE"
+      },
+      {
+        "name": "Skip to main content",
+        "focusIndicator": "outline 3px solid"
+      },
+      {
+        "name": "Atelier Placeholder",
+        "focusIndicator": "outline 3px solid"
+      }
+    ]
+  },
+  "advisor": {
+    "question": "Do you have a men's agbada for a wedding?",
+    "httpStatus": 200,
+    "outcome": "completed",
+    "seconds": 4.651,
+    "text": "AdvisorCatalogue matchesNo suitable catalogue product was found.No suitable catalogue product was found for this search. Any further suggestions are general fashion inspiration, not catalogue matches.Try another catalogue searchCatalogue matches and images are illustrative demo content. Finished-fashion prices (where shown elsewhere) are illustrative only; material composition, stock, and availability are not verified. Confirm fabric prices with the business on WhatsApp.General fashion inspiration — not catalogue productsNo suitable catalogue product was found. \n\nAs general fashion inspiration",
+    "productLinks": [],
+    "regions": [
+      null
+    ],
+    "alerts": [],
+    "consoleErrors": []
+  },
+  "finishedAt": "2026-12-10T12:06:04.594Z"
+}

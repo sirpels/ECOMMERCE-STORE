@@ -118,6 +118,10 @@ export default function AdvisorChat() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Send and Stop share one button node, which becomes disabled when a reply ends.
+  const actionButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusAfterResponse = useRef(false);
+  const wasBusy = useRef(false);
   const pinnedRef = useRef(true);
   const previousTopRef = useRef(0);
   const touchYRef = useRef(0);
@@ -222,6 +226,38 @@ export default function AdvisorChat() {
     return () => clearTimeout(timer);
   }, [busy]);
   useEffect(() => {
+    if (!busy) return;
+    // Moving focus or clicking elsewhere while a reply runs is deliberate; keep that choice.
+    function userMovedOn(event: Event) {
+      if (event.target !== actionButtonRef.current) restoreFocusAfterResponse.current = false;
+    }
+    document.addEventListener("focusin", userMovedOn);
+    document.addEventListener("pointerdown", userMovedOn);
+    return () => {
+      document.removeEventListener("focusin", userMovedOn);
+      document.removeEventListener("pointerdown", userMovedOn);
+    };
+  }, [busy]);
+  useEffect(() => {
+    if (busy) {
+      wasBusy.current = true;
+      return;
+    }
+    if (!wasBusy.current) return;
+    wasBusy.current = false;
+    const restore = restoreFocusAfterResponse.current;
+    restoreFocusAfterResponse.current = false;
+    // A deliberate Stop already returns focus to the composer.
+    if (!restore || intentionalStop.current) return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      const focusLost = !active || active === document.body || active === actionButtonRef.current ||
+        (active instanceof HTMLButtonElement && active.disabled);
+      if (focusLost) inputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [busy]);
+  useEffect(() => {
     if (!currentFailure?.failure.retryAt) return;
     const retryAt = currentFailure.failure.retryAt;
     const timer = setInterval(() => {
@@ -245,6 +281,7 @@ export default function AdvisorChat() {
       (currentFailure.failure.retryAt ?? 0) > Date.now() : !text) return;
     requestLock.current = true; // Synchronous: two clicks in one render cannot race.
     intentionalStop.current = false;
+    restoreFocusAfterResponse.current = true;
     pendingError.current = null;
     suppressAnnouncement.current = false;
     if (announcementTimer.current) clearTimeout(announcementTimer.current);
@@ -356,9 +393,9 @@ export default function AdvisorChat() {
   }
 
   return (
-    <div className="mt-6 max-w-3xl overflow-hidden rounded-card border border-border bg-surface">
+    <div className="min-w-0 overflow-hidden border border-border bg-surface">
       <span aria-live="polite" aria-atomic="true" className="sr-only" data-testid="answer-announcement">{visibleAnswerAnnouncement}</span>
-      <h2 id="conversation-title" className="border-b border-border px-4 py-3 font-semibold sm:px-6">Your conversation</h2>
+      <h2 id="conversation-title" className="eyebrow border-b border-border px-4 py-4 sm:px-6">Your conversation</h2>
       <div
         ref={viewportRef}
         role="region"
@@ -377,19 +414,19 @@ export default function AdvisorChat() {
             pinnedRef.current = false;
           }
         }}
-        className="h-[min(52vh,30rem)] min-h-48 overflow-y-auto overscroll-contain p-4 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary sm:p-6 [overflow-anchor:none]"
+        className="h-[min(52vh,30rem)] min-h-48 overflow-y-auto p-4 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary sm:p-6 [overflow-anchor:none]"
       >
         <div ref={contentRef} className="space-y-5">
           {messages.length === 0 && <div>
             <p className="text-sm leading-6 text-muted">Tell me about your occasion or the fabric you have in mind. Please avoid sharing personal details. Choose a question to edit before sending:</p>
-            <div className="mt-3 grid gap-2">{examples.map(example => <button key={example} type="button" onClick={() => fillComposer(example)} className="rounded-card border border-border px-3 py-3 text-left text-sm leading-6 hover:bg-accent">{example}</button>)}</div>
+            <div className="mt-3 grid gap-2">{examples.map(example => <button key={example} type="button" onClick={() => fillComposer(example)} className="border border-border bg-background px-4 py-3 text-left text-sm leading-6 transition-colors hover:border-primary hover:bg-accent/40">{example}</button>)}</div>
           </div>}
           {messages.map((message) => {
             if (!message.parts.some((part) => part.type === "tool-findFabricGuidance" || part.type === "tool-findCatalogueProducts" ||
               (part.type === "text" && part.text.length > 0))) return null;
             return (
-              <article key={message.id} aria-label={message.role === "user" ? "Your message" : "Advisor response"} className={`min-w-0 max-w-[95%] rounded-card p-4 ${message.role === "user" ? "ml-auto bg-accent" : "mr-auto border border-border bg-background"}`}>
-                <p className="mb-2 text-xs font-semibold text-primary">{message.role === "user" ? "You" : "Advisor"}</p>
+              <article key={message.id} aria-label={message.role === "user" ? "Your message" : "Advisor response"} className={`min-w-0 max-w-[95%] p-4 ${message.role === "user" ? "ml-auto bg-accent" : "mr-auto border border-border bg-background"}`}>
+                <p className="eyebrow mb-2 text-primary">{message.role === "user" ? "You" : "Advisor"}</p>
                 {renderParts(message)}
               </article>
             );
@@ -412,19 +449,19 @@ export default function AdvisorChat() {
           <p className="mt-2">{advisorErrors[currentFailure.failure.code]}</p>
           {canRetryFailure(currentFailure.failure.code) ? <>
             <p className="mt-2 text-xs leading-5">Retry answers your latest question again. Earlier conversation stays unchanged.</p>
-            <button type="button" onClick={() => void requestResponse(true)} disabled={busy || stopping || !online || cooldown > 0} className="mt-3 rounded-card border border-primary bg-surface px-4 py-3 font-semibold disabled:opacity-50">Retry response</button>
+            <button type="button" onClick={() => void requestResponse(true)} disabled={busy || stopping || !online || cooldown > 0} className="btn btn-outline mt-3 bg-surface">Retry response</button>
             {cooldown > 0 && <p className="mt-2 text-xs">Please wait {cooldown} seconds before retrying.</p>}
-          </> : <button type="button" onClick={() => fillComposer(latestUser?.parts.filter(part => part.type === "text").map(part => part.text).join(" ") ?? "")} disabled={busy || stopping} className="mt-3 rounded-card border border-primary px-4 py-3">Edit question</button>}
+          </> : <button type="button" onClick={() => fillComposer(latestUser?.parts.filter(part => part.type === "text").map(part => part.text).join(" ") ?? "")} disabled={busy || stopping} className="btn btn-outline mt-3">Edit question</button>}
         </section>}
         <form onSubmit={(event) => {
           event.preventDefault();
           void requestResponse();
         }}>
-          <label htmlFor="advisor-message" className="mb-2 block text-sm font-medium">Your fabric or style question</label>
-          <textarea ref={inputRef} id="advisor-message" value={input} onChange={(event) => setInput(event.target.value)} maxLength={2000} rows={3} disabled={busy || stopping} aria-describedby="advisor-input-help" className="block w-full resize-y rounded-card border border-border bg-background p-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60" />
+          <label htmlFor="advisor-message" className="eyebrow mt-2 mb-3 block text-muted">Your fabric or style question</label>
+          <textarea ref={inputRef} id="advisor-message" value={input} onChange={(event) => setInput(event.target.value)} maxLength={2000} rows={3} disabled={busy || stopping} aria-describedby="advisor-input-help" className="block w-full resize-y border border-foreground/60 bg-background p-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60" />
           <div className="mt-3 flex items-center justify-between gap-3">
             <p id="advisor-input-help" className="text-xs text-muted">Up to 2,000 characters. Chats are not saved.</p>
-            {busy || stopping ? <button type="button" onClick={() => void stopResponse()} disabled={stopping} className="shrink-0 rounded-card border border-primary px-5 py-3 text-sm font-semibold disabled:opacity-50">{stopping ? "Stopping…" : "Stop"}</button> : <button type="submit" disabled={!input.trim() || !online} className="shrink-0 rounded-card bg-primary px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">Send</button>}
+            {busy || stopping ? <button ref={actionButtonRef} type="button" onClick={() => void stopResponse()} disabled={stopping} className="btn btn-outline shrink-0">{stopping ? "Stopping…" : "Stop"}</button> : <button ref={actionButtonRef} type="submit" disabled={!input.trim() || !online} className="btn btn-dark shrink-0">Send</button>}
           </div>
         </form>
       </div>

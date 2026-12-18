@@ -34,17 +34,18 @@ void main() {
   float foldA = sin(p.x * 2.0 + sin(p.y * 1.7 + time) * 0.8 - time);
   float foldB = cos(p.y * 2.5 - p.x * 1.15 + sin(p.x * 1.3 + time * 0.7));
   float folds = 0.5 + 0.5 * sin(p.x * 2.1 + p.y * 0.85 + foldA * 0.95 + foldB * 0.4 + time);
-  float amberLight = smoothstep(0.68, 0.98, folds + 0.08 * sin(p.y * 2.8 - time));
-  float copperLight = smoothstep(0.22, 0.82, folds);
+  float lavenderLight = smoothstep(0.68, 0.98, folds + 0.08 * sin(p.y * 2.8 - time));
+  float magentaLight = smoothstep(0.22, 0.82, folds);
 
-  // Blend burgundy, wine, copper, and amber into a warm fashion-inspired palette.
-  vec3 burgundy = vec3(0.18, 0.035, 0.075);
-  vec3 wine = vec3(0.36, 0.055, 0.10);
-  vec3 copper = vec3(0.64, 0.19, 0.095);
-  vec3 amber = vec3(0.96, 0.47, 0.16);
-  vec3 colour = mix(burgundy, wine, copperLight * 0.8);
-  colour = mix(colour, copper, copperLight * 0.52);
-  colour = mix(colour, amber, amberLight * 0.46);
+  // Blend the brand palette: deep plum #21132D, royal purple #800080,
+  // magenta #C218B8 and soft lavender #EEDCF5 (sRGB values / 255).
+  vec3 plum = vec3(0.129, 0.075, 0.176);
+  vec3 royalPurple = vec3(0.502, 0.0, 0.502);
+  vec3 magenta = vec3(0.761, 0.094, 0.722);
+  vec3 lavender = vec3(0.933, 0.863, 0.961);
+  vec3 colour = mix(plum, royalPurple, magentaLight * 0.8);
+  colour = mix(colour, magenta, magentaLight * 0.52);
+  colour = mix(colour, lavender, lavenderLight * 0.46);
   // A small wave adds subtle brightness variation across the field.
   colour *= 0.88 + 0.12 * sin(p.y * 1.9 + foldA + time * 0.45);
 

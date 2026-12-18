@@ -16,7 +16,11 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # GitHub-hosted runners already include Chromium's system libraries (Google Chrome is
+      # preinstalled). Skipping apt-get avoids failures from unrelated third-party APT sources
+      # (packages.microsoft.com 403: microsoft/linux-package-repositories#369).
+      # A missing library still fails the E2E step when the browser launches.
+      - run: npx playwright install chromium
       - run: npm test
       - run: npm run test:existing
       - name: Probe Upstash REST connectivity
