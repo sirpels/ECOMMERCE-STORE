@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState, type CSSProperties } from "react";
-import { isMissingCatalogueImage } from "@/lib/catalogue/available-images";
+import { isMissingCatalogueImage } from "../../lib/catalogue/available-images";
 import { chipStyle, hexFor, isMulti, SAND } from "./catalogue-colours";
 
 function luminance(hex: string) {
