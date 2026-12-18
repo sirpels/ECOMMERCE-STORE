@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState, type CSSProperties } from "react";
+import { isMissingCatalogueImage } from "@/lib/catalogue/available-images";
 import { chipStyle, hexFor, isMulti, SAND } from "./catalogue-colours";
 
 function luminance(hex: string) {
@@ -78,7 +79,7 @@ export function CatalogueImage({
 
   return (
     <div className={`relative ${aspectClass} overflow-hidden`} style={{ backgroundColor: base }}>
-      {failedSrc === src ? (
+      {failedSrc === src || isMissingCatalogueImage(src) ? (
         <div
           role="img"
           aria-label={`Image unavailable: ${alt}`}

@@ -23,9 +23,9 @@ describe("storefront listings", () => {
     render(ShopPage());
 
     expect(screen.getAllByRole("article")).toHaveLength(30);
-    expect(screen.getByRole("link", { name: "View Classic Senator Set details" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "View Modern Two-Piece Set details" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "View Classic Structured Tote details" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Classic Senator Set" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Modern Two-Piece Set" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Classic Structured Tote" })).toBeVisible();
     expect(screen.getAllByText(/Illustrative price:/)).toHaveLength(30);
     expect(screen.getByText(/not confirmed business prices/i)).toBeVisible();
   });
@@ -37,8 +37,8 @@ describe("storefront listings", () => {
     });
 
     expect(screen.getAllByRole("article")).toHaveLength(10);
-    expect(screen.getByRole("link", { name: "View Classic Senator Set details" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "View Classic Structured Tote details" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Classic Senator Set" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Classic Structured Tote" })).not.toBeInTheDocument();
   });
 
   it("shows a useful empty state and clears search and filters", () => {
@@ -72,7 +72,7 @@ describe("storefront listings", () => {
     render(FabricsPage());
 
     expect(screen.getAllByRole("article")).toHaveLength(10);
-    expect(screen.getByRole("link", { name: "View Ankara Print details" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Ankara Print" })).toBeVisible();
     expect(screen.queryByText(/price:/i)).not.toBeInTheDocument();
     expect(screen.getByText(/confirm its current price/i)).toBeVisible();
   });
@@ -148,7 +148,8 @@ describe("storefront product details", () => {
 
 describe("catalogue image fallback", () => {
   it("replaces a failed image with an accessible visual fallback", () => {
-    render(<CatalogueImage src="/images/catalogue/mens-ready-to-wear/missing.webp" alt="Model image for Missing Set" />);
+    // A photograph that exists (so it is requested) but fails to load at run time.
+    render(<CatalogueImage src="/images/catalogue/mens-ready-to-wear/mrw-01-model.webp" alt="Model image for Missing Set" />);
     const image = screen.getByRole("img", { name: "Model image for Missing Set" });
     fireEvent.error(image);
 

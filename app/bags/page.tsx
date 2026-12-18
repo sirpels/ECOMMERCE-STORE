@@ -31,7 +31,7 @@ export default function BagsPage() {
       {/* The Studio Tote is a design concept, not one of the catalogue products listed below. */}
       <Link
         href="/bag-studio"
-        aria-label="Explore the Studio Tote Concept in 3D"
+        aria-label="Studio Tote Concept: Explore in 3D"
         className="group mb-14 grid overflow-hidden bg-surface ring-1 ring-border transition-shadow hover:ring-primary sm:mb-20 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
       >
         <div className="flex aspect-[4/3] items-center justify-center bg-accent p-8 sm:p-12" aria-hidden="true">

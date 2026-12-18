@@ -1,6 +1,6 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import HomeHeroShader, { classifyWebGLRenderer, readWebGLRenderer } from "../../app/home-hero-shader";
+import HomeHeroShader, { ANIMATION_SECONDS, classifyWebGLRenderer, readWebGLRenderer } from "../../app/home-hero-shader";
 import styles from "../../app/home-hero.module.css";
 
 // Renderer names as Chrome 156 reports them (WEBGL_debug_renderer_info), plus Mesa's own format.
@@ -294,5 +294,75 @@ describe("HomeHeroShader", () => {
       "The homepage shader could not start; showing the image fallback.",
       expect.any(Error),
     );
+  });
+});
+
+describe("HomeHeroShader animation length (WCAG 2.2.2)", () => {
+  /** Frames run only when the test says so, at the timestamps it chooses. */
+  function controlFrames() {
+    let queue: FrameRequestCallback[] = [];
+    replaceGlobal(window, "requestAnimationFrame", (callback: FrameRequestCallback) => {
+      queue.push(callback);
+      return queue.length;
+    });
+    replaceGlobal(window, "cancelAnimationFrame", () => {
+      queue = [];
+    });
+    return {
+      pending: () => queue.length,
+      run(milliseconds: number) {
+        const callbacks = queue;
+        queue = [];
+        act(() => callbacks.forEach((callback) => callback(milliseconds)));
+      },
+    };
+  }
+  const timesDrawn = (gl: FakeWebGL) => gl.uniform1f.mock.calls.map(([, seconds]) => seconds as number);
+
+  it("animates for five seconds, then holds the last frame and stops for good", () => {
+    const frames = controlFrames();
+    const gl = fakeWebGL({ unmasked: INTEL_GPU });
+    provideWebGL(gl);
+    const canvas = renderOnScreen();
+
+    for (let ms = 0; ms <= 4000; ms += 1000) frames.run(ms);
+    expect(timesDrawn(gl).at(-1)).toBe(4);
+    expect(frames.pending()).toBe(1); // still animating before five seconds
+
+    frames.run(6500); // a long frame crosses the limit
+    expect(timesDrawn(gl).at(-1)).toBe(ANIMATION_SECONDS);
+    expect(Math.max(...timesDrawn(gl))).toBe(ANIMATION_SECONDS);
+    expect(frames.pending()).toBe(0); // no further frames are requested
+    expect(canvas).toHaveClass(styles.shaderCanvasReady); // the final frame stays on screen
+    expect(gl.deleteProgram).not.toHaveBeenCalled();
+
+    // Coming back on screen does not restart the motion.
+    const observer = TestIntersectionObserver.instances.at(-1)!;
+    expect(observer.disconnect).toHaveBeenCalled();
+    const draws = gl.drawArrays.mock.calls.length;
+    act(() => observer.show());
+    expect(frames.pending()).toBe(0);
+    expect(gl.drawArrays).toHaveBeenCalledTimes(draws);
+  });
+
+  it("counts only time on screen, so the motion never exceeds five seconds in total", () => {
+    const frames = controlFrames();
+    const gl = fakeWebGL({ unmasked: INTEL_GPU });
+    provideWebGL(gl);
+    renderOnScreen();
+    const observer = TestIntersectionObserver.instances.at(-1)!;
+
+    frames.run(0);
+    frames.run(3000);
+    act(() => observer.callback([{ isIntersecting: false, intersectionRatio: 0 } as IntersectionObserverEntry], observer as unknown as IntersectionObserver));
+    expect(frames.pending()).toBe(0); // paused off screen
+
+    act(() => observer.show());
+    frames.run(60_000); // first frame back only restarts the clock
+    frames.run(61_000);
+    expect(timesDrawn(gl).at(-1)).toBe(4);
+    frames.run(63_000);
+    expect(timesDrawn(gl).at(-1)).toBe(ANIMATION_SECONDS);
+    expect(frames.pending()).toBe(0);
   });
 });

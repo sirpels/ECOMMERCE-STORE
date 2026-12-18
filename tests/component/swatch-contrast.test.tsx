@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CatalogueImage, swatchTextBacking, TWILL } from "../../app/components/catalogue-image";
 import { hexFor, SAND } from "../../app/components/catalogue-colours";
@@ -19,11 +19,11 @@ const COLOURS = ["beige", "black", "blue", "brown", "cream", "emerald", "gold", 
   "orange", "pastel", "pink", "purple", "red", "rose", "silver", "tan", "white", "wine", "yellow"];
 
 function showSwatch(colours: string[]) {
+  // A catalogue photograph that has not been supplied: the swatch card is shown without a request.
   render(
     <CatalogueImage src="/images/catalogue/missing.webp" alt="Model image for Test Dress"
       swatch={{ colours, name: "Test Dress", label: "Women's ready-to-wear" }} />,
   );
-  fireEvent.error(screen.getByRole("img", { name: "Model image for Test Dress" }));
   return screen.getByRole("img", { name: "Image unavailable: Model image for Test Dress" });
 }
 

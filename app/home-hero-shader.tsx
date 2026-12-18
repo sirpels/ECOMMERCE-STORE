@@ -5,6 +5,8 @@ import styles from "./home-hero.module.css";
 import { homeHeroFragmentShader, homeHeroVertexShader } from "./home-hero-shaders";
 
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
+/** WCAG 2.2.2 (Pause, Stop, Hide): the backdrop moves for at most five seconds, then holds its last frame. */
+export const ANIMATION_SECONDS = 5;
 
 /**
  * Software (CPU) WebGL renderers. They draw every frame on the processor, so this continuously
@@ -145,6 +147,7 @@ export default function HomeHeroShader() {
     let hasFailed = false;
     let reducedMotion = motionPreference.matches;
     let elapsedTime = 0;
+    let finished = false;
     let lastFrameTime: number | null = null;
     let mouseX = 10;
     let mouseY = 10;
@@ -231,6 +234,15 @@ export default function HomeHeroShader() {
 
       if (lastFrameTime !== null) elapsedTime += (now - lastFrameTime) / 1000;
       lastFrameTime = now;
+      if (elapsedTime >= ANIMATION_SECONDS) {
+        // Hold the final frame: keep the context (so the canvas stays visible) but stop for good.
+        elapsedTime = ANIMATION_SECONDS;
+        finished = true;
+        draw();
+        stopLoop();
+        stopWatching();
+        return;
+      }
       draw();
       frameId = requestAnimationFrame(render);
     };
@@ -277,7 +289,7 @@ export default function HomeHeroShader() {
         // Resizing clears the canvas, and this callback runs after the frame's drawing,
         // so redraw at once; otherwise a resize would show one blank frame.
         resizeObserver = new ResizeObserver(() => {
-          if (resize() && isActive) draw();
+          if (resize() && (isActive || finished)) draw();
         });
         resizeObserver.observe(canvas);
         resize();
@@ -291,7 +303,7 @@ export default function HomeHeroShader() {
     };
 
     const updateActivity = () => {
-      if (isDisposed || hasFailed) return;
+      if (isDisposed || hasFailed || finished) return;
 
       if (reducedMotion) {
         releaseRenderer();

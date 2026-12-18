@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useId } from "react";
 import type { CatalogueProduct } from "../../lib/catalogue";
 import { CatalogueImage } from "./catalogue-image";
 import { Price } from "./price";
@@ -37,12 +38,14 @@ export function ProductCard({ product, headingLevel = 2, sizes }: ProductCardPro
   const image = getImage(product);
   const Heading = headingLevel === 3 ? "h3" : "h2";
   const category = getCategoryLabel(product);
+  // The link is named by its visible heading, so the accessible name is the label people see (WCAG 2.5.3).
+  const headingId = useId();
 
   return (
     <article className="h-full">
       <Link
         href={`/products/${encodeURIComponent(product.id)}`}
-        aria-label={`View ${product.name} details`}
+        aria-labelledby={headingId}
         className="group flex h-full flex-col focus-visible:outline-offset-4"
       >
         <CatalogueImage
@@ -55,7 +58,7 @@ export function ProductCard({ product, headingLevel = 2, sizes }: ProductCardPro
         />
         <div className="flex flex-1 flex-col pt-4 sm:pt-5">
           <p className="eyebrow text-muted">{category}</p>
-          <Heading className="display mt-2 text-[1.45rem] leading-tight sm:text-[1.6rem]">
+          <Heading id={headingId} className="display mt-2 text-[1.45rem] leading-tight sm:text-[1.6rem]">
             <span className="link-line">{product.name}</span>
           </Heading>
           <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted">{product.description}</p>

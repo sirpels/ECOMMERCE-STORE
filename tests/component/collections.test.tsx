@@ -11,8 +11,8 @@ describe("men's collection page", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Men" })).toBeVisible();
     expect(screen.getAllByRole("article")).toHaveLength(getProductsByCategory("mens-ready-to-wear").length);
-    expect(screen.getByRole("link", { name: "View Classic Senator Set details" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "View Elegant Lace Gown details" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Classic Senator Set" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Elegant Lace Gown" })).not.toBeInTheDocument();
     expect(screen.getAllByText(/Illustrative price:/)).toHaveLength(10);
     expect(screen.getByText(/not confirmed business prices/i)).toBeVisible();
   });
@@ -35,14 +35,14 @@ describe("women's collection page", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Women" })).toBeVisible();
     expect(screen.getAllByRole("article")).toHaveLength(20);
-    expect(screen.queryByRole("link", { name: "View Classic Senator Set details" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Classic Senator Set" })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByRole("combobox", { name: "Filter by category" }), {
       target: { value: "womens-bags" },
     });
     expect(screen.getAllByRole("article")).toHaveLength(10);
-    expect(screen.getByRole("link", { name: "View Classic Structured Tote details" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "View Elegant Lace Gown details" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Classic Structured Tote" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Elegant Lace Gown" })).not.toBeInTheDocument();
   });
 });
 
@@ -54,7 +54,7 @@ describe("related products", () => {
     const section = screen.getByRole("region", { name: "More from the collection" });
     const cards = within(section).getAllByRole("article");
     expect(cards).toHaveLength(4);
-    expect(within(section).queryByRole("link", { name: "View Classic Senator Set details" })).not.toBeInTheDocument();
+    expect(within(section).queryByRole("link", { name: "Classic Senator Set" })).not.toBeInTheDocument();
     expect(within(section).getAllByText(/Illustrative price:/)).toHaveLength(4);
   });
 });
