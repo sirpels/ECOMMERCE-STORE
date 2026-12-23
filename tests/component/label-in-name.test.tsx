@@ -14,20 +14,44 @@ function visibleText(element: Element) {
 }
 
 describe("Label in Name (WCAG 2.5.3)", () => {
-  it("names every product card link by its visible product heading", () => {
+  it("names every product card link by its visible heading, then its visible 'View details' cue", () => {
     render(ShopPage());
     const cards = screen.getAllByRole("article").map((article) => within(article).getAllByRole("link")[0]);
     expect(cards).toHaveLength(30);
 
     const ids = new Set<string>();
+    const names = new Set<string>();
     for (const link of cards) {
       const heading = within(link).getByRole("heading");
+      const cue = within(link).getByText("View details");
+      const headingText = heading.textContent!.trim();
+
+      // aria-labelledby references the heading, then the cue, in reading order.
       expect(link).not.toHaveAttribute("aria-label");
-      expect(link).toHaveAttribute("aria-labelledby", heading.id);
-      expect(link).toHaveAccessibleName(heading.textContent!.trim());
-      ids.add(heading.id);
+      expect(heading.id).not.toBe("");
+      expect(cue.id).not.toBe("");
+      expect(link).toHaveAttribute("aria-labelledby", `${heading.id} ${cue.id}`);
+      expect(document.getElementById(heading.id)).toBe(heading);
+      expect(document.getElementById(cue.id)).toBe(cue);
+
+      // The name starts with the visible heading and includes the visible cue.
+      expect(link).toHaveAccessibleName(`${headingText} View details`);
+      const name = `${visibleText(heading)} ${visibleText(cue)}`;
+      expect(name.startsWith(visibleText(heading))).toBe(true);
+      expect(name).toContain("view details");
+
+      // No hidden text duplicates the product name: the cue's whole text is its visible text.
+      expect(cue.querySelector(".sr-only")).toBeNull();
+      const cueWithoutArrow = cue.cloneNode(true) as Element;
+      cueWithoutArrow.querySelectorAll("[aria-hidden='true']").forEach((node) => node.remove());
+      expect((cueWithoutArrow.textContent ?? "").trim()).toBe("View details");
+      expect(link.querySelectorAll(".sr-only")).toHaveLength(0);
+
+      ids.add(heading.id).add(cue.id);
+      names.add(`${headingText} View details`);
     }
-    expect(ids.size).toBe(30); // no duplicate ids
+    expect(ids.size).toBe(60); // heading and cue ids are unique across all cards
+    expect(names.size).toBe(30); // each card has a unique accessible name
   });
 
   it("gives the Studio Tote card a name that contains its visible label", () => {

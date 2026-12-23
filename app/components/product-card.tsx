@@ -38,14 +38,16 @@ export function ProductCard({ product, headingLevel = 2, sizes }: ProductCardPro
   const image = getImage(product);
   const Heading = headingLevel === 3 ? "h3" : "h2";
   const category = getCategoryLabel(product);
-  // The link is named by its visible heading, so the accessible name is the label people see (WCAG 2.5.3).
+  // The link is named by its visible heading, then its visible "View details" cue, so the
+  // accessible name contains the text people see and can say (WCAG 2.5.3 Label in Name).
   const headingId = useId();
+  const cueId = useId();
 
   return (
     <article className="h-full">
       <Link
         href={`/products/${encodeURIComponent(product.id)}`}
-        aria-labelledby={headingId}
+        aria-labelledby={`${headingId} ${cueId}`}
         className="group flex h-full flex-col focus-visible:outline-offset-4"
       >
         <CatalogueImage
@@ -70,9 +72,8 @@ export function ProductCard({ product, headingLevel = 2, sizes }: ProductCardPro
           ) : (
             <p className="mt-3 text-sm text-muted">Current price confirmed on WhatsApp enquiry</p>
           )}
-          <span className="mt-auto inline-flex min-h-11 items-center gap-2 pt-3 text-[0.6875rem] font-medium uppercase tracking-[0.2em] text-primary">
+          <span id={cueId} className="mt-auto inline-flex min-h-11 items-center gap-2 pt-3 text-[0.6875rem] font-medium uppercase tracking-[0.2em] text-primary">
             View details
-            <span className="sr-only"> for {product.name}</span>
             <span aria-hidden="true" className="btn-arrow">→</span>
           </span>
         </div>

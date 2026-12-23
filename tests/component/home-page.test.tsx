@@ -30,7 +30,8 @@ describe("home page", () => {
     expect(within(selected).getAllByRole("article")).toHaveLength(4);
     for (const id of ["wrw-02", "mrw-02", "wb-01", "fab-02"]) {
       const product = getProduct(id)!;
-      expect(within(selected).getByRole("link", { name: product.name })).toBeVisible();
+      // Product cards are named by their visible heading, then their visible "View details" cue.
+      expect(within(selected).getByRole("link", { name: `${product.name} View details` })).toBeVisible();
     }
   });
 

@@ -8,6 +8,9 @@ import { CatalogueImage } from "../../app/components/catalogue-image";
 import { ProductDetail } from "../../app/components/product-detail";
 import { getProduct } from "../../lib/catalogue/data";
 
+/** A product card link is named by its visible heading, then its visible "View details" cue. */
+const cardName = (productName: string) => `${productName} View details`;
+
 const notFoundMock = vi.hoisted(() => vi.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
 }));
@@ -23,9 +26,9 @@ describe("storefront listings", () => {
     render(ShopPage());
 
     expect(screen.getAllByRole("article")).toHaveLength(30);
-    expect(screen.getByRole("link", { name: "Classic Senator Set" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Modern Two-Piece Set" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Classic Structured Tote" })).toBeVisible();
+    expect(screen.getByRole("link", { name: cardName("Classic Senator Set") })).toBeVisible();
+    expect(screen.getByRole("link", { name: cardName("Modern Two-Piece Set") })).toBeVisible();
+    expect(screen.getByRole("link", { name: cardName("Classic Structured Tote") })).toBeVisible();
     expect(screen.getAllByText(/Illustrative price:/)).toHaveLength(30);
     expect(screen.getByText(/not confirmed business prices/i)).toBeVisible();
   });
@@ -37,8 +40,10 @@ describe("storefront listings", () => {
     });
 
     expect(screen.getAllByRole("article")).toHaveLength(10);
-    expect(screen.getByRole("link", { name: "Classic Senator Set" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Classic Structured Tote" })).not.toBeInTheDocument();
+    // The positive check uses the same name format, so the absence check can't pass just because names changed.
+    expect(screen.getByRole("link", { name: cardName("Classic Senator Set") })).toBeVisible();
+    expect(screen.queryByRole("link", { name: cardName("Classic Structured Tote") })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Classic Structured Tote" })).not.toBeInTheDocument();
   });
 
   it("shows a useful empty state and clears search and filters", () => {
@@ -72,7 +77,7 @@ describe("storefront listings", () => {
     render(FabricsPage());
 
     expect(screen.getAllByRole("article")).toHaveLength(10);
-    expect(screen.getByRole("link", { name: "Ankara Print" })).toBeVisible();
+    expect(screen.getByRole("link", { name: cardName("Ankara Print") })).toBeVisible();
     expect(screen.queryByText(/price:/i)).not.toBeInTheDocument();
     expect(screen.getByText(/confirm its current price/i)).toBeVisible();
   });
