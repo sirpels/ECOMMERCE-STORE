@@ -1,418 +1,322 @@
-# FlyRank AI Commerce Experience
+# HCF — Home of Classic Fashion Design (AI-enhanced storefront)
 
-FlyRank AI Commerce Experience is a Next.js portfolio application for
-**Home of Classic Fashion Design (HCFD)**. It combines a customer-facing
-demonstration catalogue, WhatsApp enquiry journeys, and an AI-assisted Fabric &
-Style Advisor.
+A Next.js storefront for **Home of Classic Fashion Design (HCFD)**, a Nigerian
+fashion and fabric business. Customers browse a demonstration catalogue of
+ready-to-wear pieces, bags and fabrics, ask a catalogue-grounded **Fabric & Style
+Advisor** (Google Gemini) for guidance, and continue real enquiries on WhatsApp.
 
-The application is a portfolio prototype, not a live commerce system. Catalogue
-records, image concepts, and prices are demonstration data unless they are
-clearly labelled otherwise. The project does not process payments or orders,
-verify stock or availability, or establish confirmed business prices.
+Built as the FlyRank Frontend AI Engineering capstone (Week 8, "Ship It — Your
+First Production AI Product").
 
-## 1. Project overview
+| | |
+|---|---|
+| **Production (earlier design, still live)** | <https://ecommerce-store-gamma-sable.vercel.app> |
+| **HCF redesign — latest verified Vercel Preview** | <https://ecommerce-store-9s01kgy2o-sirpelz-s-projects.vercel.app> (commit `db263c1`) |
+| **Repository** | <https://github.com/sirpels/ECOMMERCE-STORE> |
+| **Pull request** | [PR #7: `feat/hcfd-redesign` → `main`](https://github.com/sirpels/ECOMMERCE-STORE/pull/7) (open draft, not merged) |
+| **Week 8 submission** | [docs/WEEK-08-SUBMISSION.md](docs/WEEK-08-SUBMISSION.md) |
+| **Deployment checklist and rollback plan** | [docs/DEPLOYMENT-CHECKLIST.md](docs/DEPLOYMENT-CHECKLIST.md) |
+| **FE-10 audit history (November 2026)** | [AUDIT.md](AUDIT.md) |
 
-The project is built with the Next.js App Router, React, and TypeScript. Its
-main product experience is:
+## Status: production vs redesign (as of 2026-12-23)
 
-- Browse finished fashion and fabric concepts.
-- Filter and search a shared catalogue.
-- Open product details from a single dynamic route.
-- Continue product and tailoring enquiries through WhatsApp.
-- Ask the existing Fabric & Style Advisor for fabric or fashion guidance.
-- Keep catalogue recommendations separate from general AI fashion inspiration.
-
-The current UI header and footer still use temporary **"Atelier Placeholder"**
-branding. The HCFD visual identity is a planned follow-up and is not presented
-as implemented in the current UI.
-
-## 2. HCFD storefront concept and prototype status
-
-Home of Classic Fashion Design is represented as a catalogue and enquiry-led
-storefront. The customer-facing catalogue was prioritized over an owner
-dashboard because the project requirements focused on product discovery,
-demonstration details, WhatsApp contact, and an accessible AI Advisor.
-Admin pages exist only as placeholders.
-
-The prototype intentionally does not include:
-
-- Checkout or payment processing
-- Real order processing
-- Live inventory or stock updates
-- Customer authentication
-- Confirmed business prices
-- Verified product availability or material composition
-
-Customers can browse catalogue concepts and create a prefilled WhatsApp enquiry,
-but no payment or purchase is completed in the application.
-
-## 3. Implemented features
-
-### Customer catalogue
-
-- `/shop` lists all finished fashion: men's ready-to-wear, women's
-  ready-to-wear, and women's bags.
-- `/fabrics` lists fabric concepts only.
-- `/products/[id]` provides one dynamic detail route for both finished fashion
-  and fabric products.
-- Unknown product IDs return Next.js's not-found response.
-- Listings support search, category filtering, useful empty states, and
-  responsive card layouts.
-- Product details use catalogue fields such as descriptions, colours, sizes,
-  material concepts, design inspiration, and style notes.
-
-### WhatsApp enquiries
-
-- Finished-fashion details provide an "Enquire on WhatsApp" action.
-- Fabric details provide a "Check Current Price on WhatsApp" action.
-- Enquiry text identifies the selected product name and catalogue ID.
-- Links open a prefilled `wa.me` message in a new tab; the application sends
-  no message automatically.
-
-### AI Advisor
-
-- `/advisor` keeps the existing conversational Fabric & Style Advisor.
-- A bounded server-side tool searches the catalogue.
-- A separate bounded tool provides curated, category-level fabric guidance.
-- The UI renders trusted catalogue cards for successful matches.
-- General inspiration, no-match explanations, lookup errors, streaming, Stop,
-  retry, and accessible announcements are handled by the existing chat UI.
-
-### Other existing experiences
-
-- `/lace` provides a real photographed lace preview with an accessible zoom
-  lightbox.
-- `/bag-studio` provides an interactive illustrated tote concept with a static,
-  accessible fallback.
-- `/button-lab` contains an isolated Smart Send Button demonstration.
-- `/health` reports the status of the local health API.
-
-## 4. Catalogue scope and product/pricing decisions
-
-The catalogue is a single source of data in `lib/catalogue/data.ts`. It contains
-**40 demonstration records: 10 for each of four categories**:
-
-| Category | Catalogue IDs | Browsing experience |
+| | Source | Status |
 |---|---|---|
-| Men's ready-to-wear | `mrw-*` | Model and fabric images, sizes, colours, material concepts |
-| Women's ready-to-wear | `wrw-*` | Model and fabric images, sizes, colours, material concepts |
-| Women's bags | `wb-*` | Product image, colours, material concept |
-| Fabrics | `fab-*` | Fabric detail image, colours, and description |
+| **Production** | `main` at merge commit `e980478` (PR #6), deployed 2026-12-06 | Live. Still serves the **earlier design** ("Atelier Placeholder" header). On 2026-12-23, `/` returned HTTP 200 and the GitHub Deployments API still listed `e980478` as the latest Production deployment. |
+| **HCF redesign** | Branch `feat/hcfd-redesign`, latest commit `db263c1` | Committed and pushed. CI tests pass. Verified on a **Vercel Preview** deployment. **Not merged and not deployed to production.** |
 
-Finished fashion and fabrics share one catalogue architecture and common product
-lookup/search helpers. They are separate product types because they have
-different fields and actions:
+Cloning `main` gives the earlier design. Check out `feat/hcfd-redesign` for the
+redesign.
 
-- Finished fashion has illustrative prices and an enquiry action.
-- Fabrics deliberately have no price field and a current-price enquiry action.
+## The problem and who it is for
 
-Ready-to-wear and bag prices are fixed in the demonstration catalogue with
-`illustrative: true`. The UI clearly describes them as illustrative sample
-prices, not confirmed business prices. Fabric prices are not displayed because
-current fabric pricing is not represented by the catalogue and must be confirmed
-through WhatsApp.
+HCFD sells mostly through conversation. Customers ask which cloth suits an
+occasion, whether a style exists, and what it costs, and the owner answers the
+same questions on WhatsApp all day. The site answers three questions without
+pretending to be a full shop:
 
-These rules avoid pretending that local demonstration prices or stock-like data
-are real commercial information. The catalogue also clearly marks its records as
-demonstration content, and the UI warns that material composition, availability,
-images, and business prices are not verified.
+1. *What does HCFD make?* A browsable, searchable catalogue.
+2. *Which cloth or piece suits my occasion?* An AI Advisor grounded in the real
+   catalogue and a curated fabric reference, which says so when nothing matches.
+3. *How do I order?* A prefilled WhatsApp enquiry that names the product and its ID.
 
-Only two catalogue image assets are currently present:
+**Audience:** occasion-wear shoppers in Nigeria and the diaspora; first-time buyers
+of traditional fabrics (lace, aso oke, George, Ankara) who don't know the
+vocabulary yet; and the owner, who gets better-qualified enquiries.
 
-- `mrw-01-model.webp`
-- `mrw-01-fabric.webp`
+There is deliberately **no checkout, payment, stock or order processing**.
+Finished-piece prices are labelled illustrative; fabric prices are confirmed on
+WhatsApp.
 
-Missing catalogue images use an accessible visual fallback with no broken-image
-icon. The catalogue's expected image paths remain canonical data and are not
-replaced with unrelated images.
+## Features
 
-## 5. WhatsApp enquiry journey
+**In production and in the redesign**
 
-The WhatsApp implementation is deliberately simple:
+- **Catalogue:** `/shop`, `/fabrics` and one dynamic detail route,
+  `/products/[id]`, for 40 demonstration records (10 each of men's ready-to-wear,
+  women's ready-to-wear, women's bags and fabrics). Search, category filter, empty
+  states and a 404 for unknown IDs.
+- **WhatsApp enquiries:** prefilled `wa.me` links that name the product and ID.
+  Nothing is sent automatically.
+- **Fabric & Style Advisor** (`/advisor`): streaming chat with two bounded server
+  tools, trusted product cards, Stop and Retry, and screen-reader announcements.
+- **Lace** (`/lace`): a real photograph with an accessible zoom dialog.
+- **Bag Studio** (`/bag-studio`): an illustrative tote with an optional 3D viewer
+  and a static fallback (reduced motion, data saver, low-power devices, no WebGL).
+- **Health:** `/health` page and `/api/health` JSON endpoint.
+- **Accessibility:** skip link, visible focus, polite live region for streamed
+  answers, keyboard-operable dialog with focus return.
 
-1. The customer opens a finished-fashion or fabric detail page.
-2. The UI builds a product-specific prefilled message.
-3. `lib/whatsapp.ts` validates a shared international-digits-only business
-   number and constructs the `wa.me` URL.
-4. The customer chooses whether to send the message in WhatsApp.
+**Redesign only (on the Preview, not in production)**
 
-This approach provides a realistic enquiry journey without claiming to offer
-checkout, payment, or order processing. The number is not described as verified
-by this repository.
+- HCF editorial identity: typography, colour tokens, header and footer, and a
+  homepage with a hero (decorative WebGL backdrop over a photograph), spotlight,
+  selected pieces and an Advisor band. Scroll-reveal animation that never hides
+  content above the fold, without JavaScript, or under reduced motion.
+- `/men`, `/women` and `/bags` are filtered catalogue pages; `/shoes` is an honest
+  "not in the catalogue yet" page.
+- Product pages have a breadcrumb, colour chips, a sticky gallery on desktop and
+  related pieces.
+- **Hero animation:** runs for at most 5 seconds of on-screen time, then holds its
+  final frame. On software-rendered WebGL (for example GPU-less CI runners) the
+  static hero photograph is shown instead.
+- **Missing photographs:** only 2 of the 60 catalogue image paths have a file.
+  An allowlist (`lib/catalogue/available-images.ts`) lets the page show the
+  accessible colour swatch immediately for the other 58, so missing photos are
+  never requested.
+- **Accessibility fixes from audits:** keyboard focus management (Advisor
+  composer, catalogue search, Bag Studio, mobile menu, reveal on focus); text
+  contrast on the hero caption and swatch cards; link names that include their
+  visible heading and action text for the Studio Tote and Advisor match cards;
+  product-card links named by their visible heading followed by their visible
+  "View details" cue.
+- **Performance fixes from Lighthouse:** high-priority hero image, no forced
+  layout in the scroll reveal or hero shader, static hero on software WebGL, and no
+  unnecessary Inter Latin Extended font download.
 
-## 6. AI Advisor architecture and safeguards
+## Technology
 
-The existing Advisor at `/advisor` is extended rather than replaced by a second
-chatbot. Reuse preserves its streaming UI, Stop and retry behaviour, accessible
-announcements, scrolling, rate limiting, history validation, and error handling.
-
-### Catalogue grounding
-
-`lib/ai/catalogue-search.ts` uses the existing deterministic
-`searchCatalogue` function. The lookup:
-
-- Normalizes text and search tokens.
-- Matches explicit category aliases such as "men", "women", "handbags", and
-  "fabric".
-- Uses optional category boundaries supplied in the strict tool input.
-- Searches names, descriptions, aliases, related terms, category, material
-  concepts, colours, sizes, and other available fields.
-- Returns up to three canonical summaries in stable catalogue order.
-
-The men/women categories are explicit rather than inferred by broad text
-similarity. Tests verify that a "men" search does not return women's ready-to-wear
-or bag records, and that "women" does not return men's records.
-
-### Tool and message safeguards
-
-The server exposes two bounded tools:
-
-- `findCatalogueProducts` — searches canonical catalogue records.
-- `findFabricGuidance` — returns curated, category-level fabric guidance.
-
-One request-scoped execution budget is shared across both tools. A maximum of
-two model steps is retained, and tools are disabled on the follow-up step. The
-model may therefore explain a lookup, but it cannot perform an additional tool
-execution in that turn.
-
-The server validates incoming chat history and recomputes successful catalogue
-and fabric outputs against canonical source data. Forged IDs, changed catalogue
-summaries, unknown tools, unsupported parts, duplicate IDs, and malformed
-historical results are rejected or replaced with a safe result/error.
-
-### Four catalogue outcomes
-
-The client distinguishes:
-
-1. **Pending lookup** — shows catalogue lookup progress and suppresses
-   unrestricted model text.
-2. **Trusted matches** — renders canonical product cards from `getProduct()`,
-   derives `/products/[id]` links from canonical IDs, and suppresses
-   unrestricted product recommendations beside the cards.
-3. **No match** — states that no suitable catalogue product was found and labels
-   remaining fashion text as general fashion inspiration, not store inventory.
-4. **Lookup error** — shows a safe catalogue error and suppresses replacement
-   model recommendations. The lookup card does not provide a separate retry
-   button.
-
-The model prompt also instructs Gemini not to invent catalogue names,
-descriptions, IDs, image paths, URLs, prices, stock, availability, or confirmed
-material facts. This is a defence-in-depth design: the UI and server history
-still validate results, and trusted cards are produced from canonical catalogue
-data. It does not guarantee that every unrestricted general response is factually
-perfect.
-
-## 7. Application routes
-
-### Implemented catalogue and storefront routes
-
-| Route | Status |
+| Layer | Choice |
 |---|---|
-| `/` | Implemented editorial homepage |
-| `/shop` | Implemented finished-fashion catalogue |
-| `/fabrics` | Implemented fabric-only catalogue |
-| `/products/[id]` | Implemented dynamic detail route for all catalogue product types |
-| `/advisor` | Implemented AI Advisor |
-| `/lace` | Implemented lace photograph and zoom experience |
-| `/bag-studio` | Implemented illustrative 3D tote concept |
-| `/bags` | Implemented link/concept page for the tote concept |
-| `/button-lab` | Implemented isolated UI component demonstration |
-| `/health` | Implemented live health endpoint page |
+| Framework | Next.js 16.4.6 (App Router, Turbopack), React 19.2.8, TypeScript 5 |
+| Styling | Tailwind CSS 4 |
+| AI | Vercel AI SDK `ai` 7 + `@ai-sdk/google` 4, model `gemini-3.5-flash-lite` |
+| Validation | Zod (tool inputs and outputs, chat history) |
+| Rate limiting | Upstash Redis + `@upstash/ratelimit` |
+| 3D | three.js / React Three Fiber (Bag Studio only); raw WebGL for the redesign hero |
+| Testing | Vitest 5 + React Testing Library (jsdom), Node test runner, Playwright |
+| CI | GitHub Actions: `Tests` (unit, component, server and E2E tests, lint, build and type check) and `FE-10 hosted Lighthouse comparison` |
+| Hosting | Vercel |
 
-### Placeholder routes
+## Local setup
 
-The following routes remain explicitly labeled placeholders:
+Requirements: Node.js 22 or later (CI uses Node 22), npm and Git.
 
-| Route | Current status |
-|---|---|
-| `/men` | Men's collection placeholder |
-| `/women` | Women's collection placeholder |
-| `/shoes` | Shoes placeholder |
-| `/cart` | Shopping cart placeholder |
-| `/order`, `/orders` | Order placeholder pages |
-| `/login`, `/account` | Authentication/account placeholders |
-| `/admin`, `/admin/products`, `/admin/products/new` | Product management placeholders |
-| `/admin/products/[id]/edit` | Edit-product placeholder |
-| `/admin/inventory` | Inventory placeholder |
-| `/admin/orders` | Order management placeholder |
-
-The implemented catalogue browsing is available through `/shop`, `/fabrics`,
-and `/products/[id]`, rather than through these placeholders.
-
-## 8. Technology stack
-
-- Next.js 16.4.6 App Router
-- React 19
-- TypeScript
-- Tailwind CSS 4
-- Google Gemini provider through the AI SDK
-- Zod for runtime contracts
-- Upstash Redis and Ratelimit for `/api/chat`
-- Vitest and React Testing Library
-- Playwright
-- ESLint
-
-Pages and shared layout components are server components by default. Catalogue
-filtering, image fallback, and the Advisor conversation are client components
-where browser interaction is required.
-
-## 9. Environment variables and local setup
-
-No environment secret is needed for catalogue browsing or the static/local
-storefront pages. The AI Advisor requires all three server-only variables:
-
-| Variable | Purpose | Required |
-|---|---|---|
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Google Gemini provider authentication | Yes for live Gemini |
-| `UPSTASH_REDIS_REST_URL` | HTTPS Redis REST endpoint for chat rate limiting | Yes for `/api/chat` |
-| `UPSTASH_REDIS_REST_TOKEN` | Redis REST authentication token | Yes for `/api/chat` |
-
-Create `.env.local` locally and add the following server-only variables
-yourself for a live Advisor:
-
-- `GOOGLE_GENERATIVE_AI_API_KEY`
-- `UPSTASH_REDIS_REST_URL`
-- `UPSTASH_REDIS_REST_TOKEN`
-
-Do not prefix these variables with `NEXT_PUBLIC_`. `.env.example` does not
-currently contain these three required entries, so it does not provide a complete
-local environment template.
-
-Optional development-only fixture variables confirmed by the source:
-
-| Variable | Purpose |
-|---|---|
-| `ADVISOR_DEV_SCENARIO` | Select a deterministic local Advisor scenario |
-| `ADVISOR_DEV_ROUTE_ERROR` | Force a local route-rendering recovery scenario |
-| `FABRIC_GUIDANCE_TEST_FAILURE` | Exercise the existing development fabric-tool failure path |
-
-Development fixtures are ignored in production and must not be used as evidence
-of live Gemini availability.
-
-Local setup:
-
-```powershell
+```bash
+git clone https://github.com/sirpels/ECOMMERCE-STORE.git
+cd ECOMMERCE-STORE
+git checkout feat/hcfd-redesign   # the redesign; main is the earlier design
 npm ci
-npm run dev
+cp .env.example .env.local        # PowerShell: Copy-Item .env.example .env.local
+npm run dev                       # http://localhost:3000
 ```
 
-Open `http://localhost:3000`.
+The catalogue, product, Lace and Bag Studio pages work with **no environment
+variables**. Without the variables below, the Advisor page loads but every
+question returns its safe "unavailable" message.
 
-## 10. Available npm scripts
+| Variable | Needed for |
+|---|---|
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Live Gemini answers. Create a key in Google AI Studio. |
+| `UPSTASH_REDIS_REST_URL` | Rate limiting on `/api/chat` (must be an `https://` URL). Create a free Upstash Redis database. |
+| `UPSTASH_REDIS_REST_TOKEN` | Rate limiting on `/api/chat` |
+
+All three are server-only: never commit values and never add a `NEXT_PUBLIC_`
+prefix. `NEXT_PUBLIC_APP_URL` and `PRIVATE_API_KEY` also appear in `.env.example`
+but are not read by the application; leave them empty.
+
+**Trying the Advisor without a Gemini key:** set
+`ADVISOR_DEV_SCENARIO` to a local fixture such as `catalogue-match`,
+`catalogue-no-match`, `recovery`, `http503`, `quota` or `timeout` (full list in
+`lib/ai/dev-scenarios.ts`). Fixtures run only under `npm run dev` and never on
+Vercel, and their output is labelled "Local test fixture". **The Upstash variables
+are still required**, because the rate limiter runs before the fixture.
+`ADVISOR_DEV_ROUTE_ERROR=once` simulates a route crash, and
+`FABRIC_GUIDANCE_TEST_FAILURE=1` simulates a fabric-tool failure.
+
+## Architecture
 
 ```text
-npm run dev             Start the Next.js development server
-npm run build           Create a production build
-npm start               Start a built application
-npm run lint            Run ESLint
-npm test                Run Vitest once
-npm run test:e2e        Run the Playwright suite
-npm run test:existing   Run existing server/UI Node tests
-npm run test:fabric-guidance  Run focused fabric-guidance Node tests
-npx tsc --noEmit        Run a standalone TypeScript check
+Browser
+  ├─ Server-rendered pages (catalogue, product detail, collections, lace, health)
+  │     └─ lib/catalogue/*  ← single source of catalogue data and search
+  ├─ Client islands: catalogue filter/search, image fallback, header menu, scroll
+  │  reveal, hero shader, Advisor chat, lace zoom dialog, Bag Studio
+  └─ Advisor chat (useChat) ──POST /api/chat──►  app/api/chat/route.ts
+                                                   1. JSON and 64 KB body checks
+                                                   2. Upstash rate limit (10/min per IP)
+                                                   3. history validation (Zod + canonical re-check)
+                                                   4. streamText → Gemini, with tools from lib/ai/tools.ts
+                                                        ├─ findCatalogueProducts → lib/catalogue search
+                                                        └─ findFabricGuidance   → curated fabric reference
+                                                   5. UI message stream → trusted cards rendered
+                                                      from canonical catalogue data
+WhatsApp: lib/whatsapp.ts builds wa.me links (no server involvement)
 ```
 
-The scripts and commands above are defined in or compatible with `package.json`;
-`npm start` requires a previously created production build.
-
-## 11. Testing and verification
-
-The local verification in the current integration work passed:
-
-- `npm test`: 5 test files, 66 tests passed
-- `npx tsc --noEmit`: passed
-- `npm run lint`: passed
-- `npm run build`: passed
-- `npm run test:e2e`: 3 Playwright tests passed
-- `git diff --check`: passed
-
-These are distinct from the older historical milestone counts retained in this
-repository.
-
-Tests cover catalogue records, search/category distinction, WhatsApp URLs,
-storefront listings and details, missing-image fallback, Advisor rendering,
-history validation, tool safeguards, and fixture streaming.
-
-The GitHub Actions workflow runs component tests, existing server/UI tests,
-Playwright, lint, build, and TypeScript on pushes and pull requests. The
-Playwright configuration starts an Advisor fixture server on port 3101 without
-a Gemini key.
-
-There is an outstanding source-level CI fixture/rate-limit concern: the `/api/chat`
-route currently evaluates the Upstash rate limiter before its development fixture
-branch. This README does not claim that CI E2E behavior is independently
-verified beyond the Playwright setup. This limitation requires further
-verification and has not been corrected or approved for implementation.
-
-## 12. Architecture map
-
-| Area | Important files |
+| Area | Key files |
 |---|---|
-| Shared layout and navigation | `app/layout.tsx`, `app/components/site-header.tsx`, `app/components/site-footer.tsx` |
-| Catalogue listings | `app/shop/page.tsx`, `app/fabrics/page.tsx`, `app/components/catalogue-listing.tsx` |
-| Product cards and details | `app/components/product-card.tsx`, `app/components/product-detail.tsx` |
-| Dynamic product route | `app/products/[id]/page.tsx` |
-| Catalogue data and types | `lib/catalogue/data.ts`, `lib/catalogue/types.ts`, `lib/catalogue/search.ts` |
-| Image fallback | `app/components/catalogue-image.tsx` |
-| WhatsApp URLs | `lib/whatsapp.ts` |
-| Advisor UI | `app/advisor/page.tsx`, `app/advisor/advisor-chat.tsx` |
-| Trusted Advisor cards | `app/advisor/catalogue-match-result.tsx`, `app/advisor/fabric-guidance-result.tsx` |
+| Layout and navigation | `app/layout.tsx`, `app/components/site-header.tsx`, `app/components/site-footer.tsx` |
+| Catalogue data and search | `lib/catalogue/data.ts`, `lib/catalogue/types.ts`, `lib/catalogue/search.ts`, `lib/catalogue/available-images.ts` |
+| Listings and details | `app/components/catalogue-listing.tsx`, `product-card.tsx`, `product-detail.tsx`, `catalogue-image.tsx`, `app/products/[id]/page.tsx` |
+| Redesign frames | `app/components/collection-page.tsx`, `catalogue-colours.ts`, `reveal.tsx`, `app/home-hero-shader.tsx` |
+| Advisor UI | `app/advisor/advisor-chat.tsx`, `catalogue-match-result.tsx`, `fabric-guidance-result.tsx`, `error.tsx` |
 | Advisor API | `app/api/chat/route.ts` |
-| Model and system prompt | `lib/ai/config.ts` |
-| Tool execution and step budget | `lib/ai/tools.ts` |
-| Catalogue lookup tool | `lib/ai/catalogue-search.ts`, `lib/ai/catalogue-recommendations.ts` |
-| Fabric guidance reference | `lib/ai/fabric-guidance.ts`, `lib/ai/fabric-reference.ts` |
-| Chat history validation | `lib/ai/chat-history.ts`, `lib/ai/client-history.ts` |
+| Model, system prompt and limits | `lib/ai/config.ts` |
+| Tools and step budget | `lib/ai/tools.ts`, `lib/ai/catalogue-search.ts`, `lib/ai/fabric-guidance.ts`, `lib/ai/fabric-reference.ts` |
+| History validation and errors | `lib/ai/chat-history.ts`, `lib/ai/client-history.ts`, `lib/ai/errors.ts`, `lib/ai/stream-errors.ts` |
 | Rate limiting | `lib/rate-limit.ts` |
-| Component and fixture tests | `tests/component/`, `scripts/`, `tests/e2e/` |
+| WhatsApp | `lib/whatsapp.ts` |
 
-## 13. Known limitations and future work
+Pages are server components by default; client components are used only where
+the browser is needed.
 
-- The temporary "Atelier Placeholder" identity still appears in the UI; HCFD
-  branding and associated metadata need a later implementation pass.
-- The catalogue is demonstration data rather than verified inventory.
-- Only `mrw-01` has two real catalogue image assets. Other image paths currently
-  need the accessible missing-image fallback.
-- `/shop` and `/fabrics` provide no checkout or payment journey.
-- Placeholder account, cart, order, and admin routes are not functional features.
-- `/men`, `/women`, `/lace`, `/bags`, `/shoes`, and `/bag-studio` may contain
-  concept or showcase experiences distinct from the canonical catalogue.
-- Live Gemini quality, rate limits, real WhatsApp number behaviour, and physical
-  mobile/browser behaviour require deployment and manual verification.
-- The CI fixture/rate-limit ordering concern described above should be resolved
-  before relying on the workflow for reproducible E2E coverage.
-- Historical Safari, Narrator, physical-device, and provider-quota checks should
-  not be inferred from automated deterministic tests.
+## AI integration
 
-## 14. Historical evidence
+**Why AI helps here.** Customers ask open questions ("What should I wear to an
+owambe in the heat?") that filters can't answer, and the owner answers them
+repeatedly by hand. The Advisor turns those questions into real catalogue matches
+or a fabric-category recommendation, and points the customer to product pages and
+the WhatsApp enquiry.
 
-The repository contains dated FE-10 accessibility and performance evidence. These
-folders should be read as historical artifacts, not as current implementation
-claims:
+**Model and provider:** Google Gemini `gemini-3.5-flash-lite`, called directly
+through the AI SDK Google provider (no AI Gateway). The key is used only on the
+server.
 
-- [FE-10 production evidence](./FE10-Evidence-Production-20261105/README.md)
-- [FE-10 local production-build profile](./FE10-Local-Profile-20261102/README.md)
-- [FE-10 hosted matched Lighthouse evidence](./FE10-Evidence-After-20261103/hosted-41663732214/README.md)
+**System prompt:** `advisorConfig.system` in `lib/ai/config.ts`. What it tells the
+model, and why:
 
-Earlier FE-06 through FE-AA2 sections tracked individual implementation phases.
-Useful historical decisions include the accessibility and streaming work for the
-Advisor, the isolated Smart Send Button, and the fashion/lace/Bag Studio
-experiences. Live-provider, production, physical-device, and real WhatsApp
-findings remain subject to the limitations noted in those evidence files.
+| Instruction (paraphrased; exact text in the file) | Why |
+|---|---|
+| Recommend a catalogue product only when it appears in the tool's validated results; never invent names, IDs, image paths or URLs | The model cannot know HCFD's inventory; invented products would mislead customers |
+| Never invent or imply prices, stock, availability or material composition; fabric prices are confirmed on WhatsApp | Prices are demonstration data; the business confirms real prices |
+| If nothing matches, say so, and label anything further as general fashion inspiration | Keeps inspiration visibly separate from inventory |
+| Ask about occasion, climate and priority before using the fabric tool; ask instead of guessing | The fabric tool accepts only fixed values for these |
+| Plain short paragraphs, no Markdown | The chat UI renders plain text |
+| If a tool fails, say it couldn't be loaded, without internal details; don't retry | Avoids leaking internals and runaway tool calls |
 
-## 15. AI-assisted development workflow
+**Tools and control flow** (`lib/ai/tools.ts`):
 
-The implementation used AI tools as a development assistant, not as an automatic
-source of approval or truth. Changes were directed and reviewed against the
-repository, source files, tests, and explicit Phase requirements.
+- `findCatalogueProducts` runs the deterministic catalogue search (up to three
+  results, stable order).
+- `findFabricGuidance` returns category-level guidance from a fixed reference,
+  with strict enums for occasion, climate and priority.
+- One tool execution per request, at most two model steps, and tools are disabled
+  on the second step, so the model can explain a result but can't loop.
+- Matched products are shown as **trusted cards built from `getProduct()`**, not
+  from model text. Each card links to its product page with the accessible name
+  "View catalogue details for {product}".
 
-The project distinguishes:
+**Safeguards and limits:**
 
-- Deterministic catalogue and tool results
-- UI-visible, canonical catalogue cards
-- General model-generated fashion inspiration
-- Local development fixtures
-- Live Gemini responses
+| Risk | Safeguard |
+|---|---|
+| Abuse and cost | Upstash sliding window, 10 requests per minute per IP → HTTP 429 with a friendly message |
+| Oversized input | 64 KB body; 2,000 characters per customer message; 24 messages and 16,000 characters per conversation; `maxOutputTokens` 512 |
+| Forged history or tool output | History is validated, and catalogue and fabric results are recomputed from source data; unknown tools, forged IDs and malformed parts are rejected |
+| Hallucinated products | Cards come from canonical data; model product text is suppressed beside cards |
+| Provider failure, quota or timeout | 45-second timeout and no automatic retries. Before streaming, a missing key, missing client IP or limiter failure returns 503 `unavailable`; malformed requests return 400, 413 or 415 with only a code such as `ADVISOR_ERROR:validation`. During streaming, provider errors, quota and timeouts become safe in-chat messages with Retry. Provider errors are not logged. |
+| Page-level crash | `app/advisor/error.tsx` shows a safe alert and a retry button, never the internal error |
+| Secrets | `import "server-only"`; no `NEXT_PUBLIC_` keys; development fixtures disabled in production and on Vercel |
 
-Tests and source validation are used to verify code behavior; they do not replace
-live provider, deployment, business-number, stock, or physical-device checks.
+**Known AI defect:** catalogue search requires every query word to match exactly,
+so "agbada wedding" finds nothing although `mrw-02 Premium Agbada Set` exists
+("agbada" alone does find it). The safeguards behave correctly (nothing is
+invented), but recall is poor. The fix changes grounding logic and has not been
+made.
+
+## Testing
+
+| Command | What it runs |
+|---|---|
+| `npm test` | Vitest component and unit tests (`tests/component/`, jsdom) |
+| `npm run test:coverage` | The same tests with V8 coverage of `app/**` (excluding `app/api/**`) |
+| `npm run test:existing` | Node test runner: Advisor server, history, tool and fabric-guidance safeguards, plus UI checks |
+| `npm run test:e2e` | Playwright (Chromium, `tests/e2e/`). Starts `next dev` on port 3101 with the `recovery` fixture and no Gemini key. Covers the skip link, Lace dialog focus return, Bag Studio layout, and an Advisor answer with a Fabric Match result and polite announcements. Needs the Upstash variables, `npx playwright install chromium`, and no other `next dev` running in the same folder. |
+| `npm run lint` | ESLint |
+| `npx tsc --noEmit` | TypeScript |
+| `npm run build` | Production build |
+
+**CI on the latest commit `db263c1` (2026-12-23):** both `Tests` workflow runs
+passed, and every step succeeded: `npm test`, `npm run test:existing`, the Upstash
+connectivity check, `npm run test:e2e`, `npm run lint`, `npm run build` and
+`npx tsc --noEmit`
+([push run 51312293591](https://github.com/sirpels/ECOMMERCE-STORE/actions/runs/51312293591),
+[pull request run 51312300869](https://github.com/sirpels/ECOMMERCE-STORE/actions/runs/51312300869)).
+The number of E2E tests executed was not captured.
+
+**Local results (same application code as `db263c1`, run before it was
+committed):** 21 test files, **211/211 Vitest tests passing**; `test:existing`
+36/36 server tests and 11/11 UI checks; coverage **lines 78.89% (770/976)**,
+statements 76.63% (856/1117), branches 76.45% (669/875), functions 74.72%
+(201/269); ESLint and TypeScript pass; the production build succeeds with 27
+static pages. Details:
+[docs/WEEK-08-SUBMISSION.md](docs/WEEK-08-SUBMISSION.md#6-testing-evidence).
+
+**Lighthouse (CI build, not a live deployment):** the FE-10 workflow on the
+earlier commit `e9aacb4` gave median mobile performance of 89–93 and
+accessibility 100 on Home, Shop, Product, Lace and Advisor. These scores belong
+to `e9aacb4`, not `db263c1`: the FE-10 run on `db263c1` succeeded, but its scores
+have not been inspected. See
+[section 7 of the submission](docs/WEEK-08-SUBMISSION.md#7-performance-and-accessibility)
+for scores and qualifications.
+
+## Known limitations
+
+- **The redesign is not in production.** It is verified on Vercel Previews only;
+  PR #7 is an unmerged draft. Production still serves the earlier design.
+- **Lighthouse scores come from a CI build**, not from the Preview or production.
+  On GPU-less CI runners the homepage shows its static hero image rather than the
+  WebGL animation.
+- **58 of 60 catalogue image paths have no file.** Accessible colour swatches are
+  shown instead. Real product photography is needed. The mrw-01 photographs show a
+  wine colourway while its data says Navy/Olive, pending the owner's confirmation.
+- **WCAG 2.1 AA conformance is not claimed.** axe-core's default WCAG 2.0/2.1 A
+  and AA rules and Lighthouse report no issues on the checked pages, but that is
+  not a full conformance audit. axe's **experimental** Label in Name rule
+  (`label-content-name-mismatch`, off by default) flags links whose name does not
+  contain all of their visible text, such as a card's category, description and
+  price. Product-card links are now named by their visible heading followed by
+  their visible "View details" cue (for example "Classic Senator Set View
+  details"). On the `db263c1` Preview (2026-12-23; Home, Shop, Men, Women, Bags,
+  Fabrics, Lace and a product page at 375 and 1440 px), every card had that name
+  and default axe rules found 0 violations, but the experimental rule **still
+  flags** every product-card link, the five homepage collection links and the
+  Studio Tote link. Whether these flags affect speech-input users has not been tested with
+  speech-recognition software.
+  Production still has the colour-contrast failure on product pages (4.46:1) that
+  the redesign fixes.
+- **Real-phone testing of the redesign's mobile menu has not been done**; mobile
+  checks used a 375 px browser viewport.
+- Catalogue search recall is poor for multi-word queries (see AI integration).
+- The hero shader and 3D bag viewer need WebGL and are not covered by the jsdom
+  component tests.
+- Monitoring is manual (Vercel logs, Google AI Studio, Upstash console); there are
+  no automated alerts.
+- No checkout, payments, stock, authentication or admin; the catalogue and prices
+  are demonstrations.
+
+## Future improvements
+
+1. Complete the outstanding checklist items, merge PR #7, promote it to
+   production and smoke-test it, then run a Lighthouse audit of the deployed URL.
+2. Replace swatch fallbacks with real HCFD photography.
+3. Improve catalogue search recall, then add a small golden set of Advisor
+   questions run against live Gemini before each release.
+4. Add automated alerts for `/api/chat` errors and rate-limit spikes.
+
+## AI-assisted development
+
+AI coding assistants were used throughout as pair programmers. Every change was
+reviewed against the repository, tests and stated requirements, and evidence is
+labelled by source (fixture or live Gemini; local, CI, Preview or production).

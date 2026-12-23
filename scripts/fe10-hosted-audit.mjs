@@ -10,6 +10,31 @@ const lighthouseCli = process.env.FE10_LIGHTHOUSE_CLI;
 if (!variant || !baseUrl || !outputRoot || !lighthouseCli) {
   throw new Error("Usage: FE10_AUDIT_OUTPUT=... FE10_LIGHTHOUSE_CLI=... node scripts/fe10-hosted-audit.mjs VARIANT BASE_URL");
 }
+// VARIANT labels the results folder and every run, so keep it a plain folder name.
+if (!/^[a-z0-9][a-z0-9-]{2,79}$/.test(variant)) {
+  throw new Error("VARIANT must be 3-80 lowercase letters, digits or hyphens");
+}
+
+// Audit scope: every route gets RUNS sequential Lighthouse runs, and every run is kept.
+const ROUTES = [
+  ["home", "/"],
+  ["shop", "/shop"],
+  ["product-mrw-01", "/products/mrw-01"],
+  ["advisor", "/advisor"],
+  ["lace", "/lace"],
+];
+const RUNS = 5;
+
+// FE10_ROUTES can limit an audit to some of the routes above by name (for example a build
+// that predates the catalogue). It selects from ROUTES only; paths cannot be supplied.
+const requestedRoutes = process.env.FE10_ROUTES?.split(",").map(name => name.trim()).filter(Boolean);
+const routes = requestedRoutes?.length
+  ? requestedRoutes.map(name => {
+    const entry = ROUTES.find(([route]) => route === name);
+    if (!entry) throw new Error(`Unknown route in FE10_ROUTES: ${name}`);
+    return entry;
+  })
+  : ROUTES;
 
 const outputDir = join(outputRoot, variant);
 await mkdir(outputDir, { recursive: true });
@@ -28,8 +53,10 @@ const common = [
 ];
 
 const results = [];
-for (const [route, path] of [["home", "/"], ["lace", "/lace"], ["advisor", "/advisor"]]) {
-  for (let run = 1; run <= 3; run++) {
+// Strictly sequential: each run awaits the previous one, and each starts its own Lighthouse
+// process, which launches a new Chrome with a new temporary profile.
+for (const [route, path] of routes) {
+  for (let run = 1; run <= RUNS; run++) {
     const url = new URL(path, baseUrl).href;
     const base = join(outputDir, `${route}-${run}`);
     const args = [lighthouseCli, url, ...common, `--output-path=${base}`];
@@ -91,11 +118,14 @@ try {
   await browser.close();
 }
 
+// Middle value of the sorted runs (with 5 runs, the 3rd: an actually observed run); the mean
+// of the two middle values if the count is even. Each metric's median is taken separately.
 const median = values => {
   const sorted = [...values].sort((a, b) => a - b);
-  return sorted[1];
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
-const byRoute = Object.fromEntries(["home", "lace", "advisor"].map(route => {
+const byRoute = Object.fromEntries(routes.map(([route]) => {
   const runs = results.filter(result => result.route === route);
   const metrics = Object.fromEntries(
     ["performance", "accessibility", "fcpMs", "lcpMs", "tbtMs", "cls"].map(key => {
@@ -103,6 +133,11 @@ const byRoute = Object.fromEntries(["home", "lace", "advisor"].map(route => {
       return [key, { median: median(values), min: Math.min(...values), max: Math.max(...values) }];
     }),
   );
-  return [route, { metrics, warnings: [...new Set(runs.flatMap(result => result.warnings))] }];
+  return [route, {
+    runs: runs.length,
+    performanceByRun: runs.map(result => result.performance),
+    metrics,
+    warnings: [...new Set(runs.flatMap(result => result.warnings))],
+  }];
 }));
 await writeFile(join(outputDir, "medians-and-ranges.json"), JSON.stringify(byRoute, null, 2));

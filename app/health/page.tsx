@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
+
+export const metadata: Metadata = { title: "Health check" };
 
 export const dynamic = "force-dynamic";
 

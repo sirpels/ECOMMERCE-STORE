@@ -5,6 +5,74 @@ import styles from "./home-hero.module.css";
 import { homeHeroFragmentShader, homeHeroVertexShader } from "./home-hero-shaders";
 
 const MAX_DEVICE_PIXEL_RATIO = 1.5;
+/** WCAG 2.2.2 (Pause, Stop, Hide): the backdrop moves for at most five seconds, then holds its last frame. */
+export const ANIMATION_SECONDS = 5;
+
+/**
+ * Software (CPU) WebGL renderers. They draw every frame on the processor, so this continuously
+ * animated shader keeps the page busy; the static image is shown instead.
+ * - SwiftShader: Chrome's CPU renderer (headless Chrome, CI and lab audits, blocklisted GPUs).
+ * - llvmpipe, lavapipe, softpipe: Mesa's CPU renderers (Linux without GPU drivers, virtual machines).
+ * - Microsoft Basic Render Driver: the Windows adapter used when no GPU driver is available.
+ * - "Software renderer/rasterizer": generic names, such as Apple Software Renderer.
+ */
+const SOFTWARE_RENDERER_PATTERN =
+  /swiftshader|llvmpipe|lavapipe|softpipe|basic render driver|software (?:renderer|rasterizer)/i;
+
+/** Placeholders some browsers report as RENDERER instead of the real renderer name. */
+const PLACEHOLDER_RENDERER_NAMES = new Set(["webkit webgl", "mozilla"]);
+
+export type WebGLRendererKind = "hardware" | "software" | "unknown";
+
+/** A missing name, or only a placeholder, is "unknown": it is never assumed to be hardware. */
+export function classifyWebGLRenderer(renderer: string | null | undefined): WebGLRendererKind {
+  const name = renderer?.trim();
+  if (!name || PLACEHOLDER_RENDERER_NAMES.has(name.toLowerCase())) return "unknown";
+  return SOFTWARE_RENDERER_PATTERN.test(name) ? "software" : "hardware";
+}
+
+/**
+ * The most specific renderer name the browser exposes, or null when it is hidden or unreadable.
+ * RENDERER is read first; when it is only a placeholder (as in Chrome and Safari), the
+ * WEBGL_debug_renderer_info extension is asked for the real name.
+ */
+export function readWebGLRenderer(gl: WebGLRenderingContext): string | null {
+  const named = (value: unknown) =>
+    typeof value === "string" && classifyWebGLRenderer(value) !== "unknown" ? value : null;
+
+  try {
+    const renderer = named(gl.getParameter(gl.RENDERER));
+    if (renderer) return renderer;
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    return debugInfo ? named(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Used only when the renderer name is hidden. Browsers refuse a context requested with
+ * failIfMajorPerformanceCaveat when WebGL would be software-rendered, so a refusal (or an error)
+ * keeps the static image. A browser that hides the name and ignores this flag still animates,
+ * exactly as before; hiding the name is usually a privacy setting in GPU-accelerated browsers.
+ */
+function browserReportsPerformanceCaveat() {
+  try {
+    const probe = document.createElement("canvas").getContext("webgl", { failIfMajorPerformanceCaveat: true });
+    if (!probe) return true;
+    probe.getExtension("WEBGL_lose_context")?.loseContext();
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** True when WebGL is known, or reported by the browser, to run on a GPU. */
+function isHardwareAccelerated(gl: WebGLRenderingContext) {
+  const kind = classifyWebGLRenderer(readWebGLRenderer(gl));
+  if (kind === "unknown") return !browserReportsPerformanceCaveat();
+  return kind === "hardware";
+}
 
 function compileShader(gl: WebGLRenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
@@ -79,6 +147,7 @@ export default function HomeHeroShader() {
     let hasFailed = false;
     let reducedMotion = motionPreference.matches;
     let elapsedTime = 0;
+    let finished = false;
     let lastFrameTime: number | null = null;
     let mouseX = 10;
     let mouseY = 10;
@@ -97,17 +166,18 @@ export default function HomeHeroShader() {
       motionPreference.removeEventListener("change", handleMotionPreferenceChange);
     };
 
+    /** Matches the drawing buffer to the canvas's displayed size. Returns true when it changed. */
     const resize = () => {
-      if (!gl) return;
+      if (!gl) return false;
       const ratio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO);
       const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
       const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
 
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-        gl.viewport(0, 0, width, height);
-      }
+      if (canvas.width === width && canvas.height === height) return false;
+      canvas.width = width;
+      canvas.height = height;
+      gl.viewport(0, 0, width, height);
+      return true;
     };
 
     const releaseRenderer = () => {
@@ -147,18 +217,33 @@ export default function HomeHeroShader() {
       mouseY = 10;
     };
 
+    const draw = () => {
+      if (!gl || !program || !timeLocation || !resolutionLocation || !mouseLocation) return;
+      gl.useProgram(program);
+      gl.uniform1f(timeLocation, elapsedTime);
+      gl.uniform2f(resolutionLocation, canvas.width, canvas.height);
+      gl.uniform2f(mouseLocation, mouseX, mouseY);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    // Size changes are handled by the ResizeObserver below, not here: reading the
+    // canvas size on every frame forced a layout whenever anything had changed.
     const render = (now: number) => {
       frameId = null;
       if (!gl || !program || !timeLocation || !resolutionLocation || !mouseLocation || !isActive) return;
 
       if (lastFrameTime !== null) elapsedTime += (now - lastFrameTime) / 1000;
       lastFrameTime = now;
-      resize();
-      gl.useProgram(program);
-      gl.uniform1f(timeLocation, elapsedTime);
-      gl.uniform2f(resolutionLocation, canvas.width, canvas.height);
-      gl.uniform2f(mouseLocation, mouseX, mouseY);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (elapsedTime >= ANIMATION_SECONDS) {
+        // Hold the final frame: keep the context (so the canvas stays visible) but stop for good.
+        elapsedTime = ANIMATION_SECONDS;
+        finished = true;
+        draw();
+        stopLoop();
+        stopWatching();
+        return;
+      }
+      draw();
       frameId = requestAnimationFrame(render);
     };
 
@@ -170,6 +255,15 @@ export default function HomeHeroShader() {
           powerPreference: "low-power",
         });
         if (!gl) throw new Error("WebGL is unavailable.");
+
+        if (!isHardwareAccelerated(gl)) {
+          // The intended result, not an error, so nothing is logged: on a software renderer the
+          // static image stays, the same view as with reduced motion. Never retried.
+          hasFailed = true;
+          stopWatching();
+          releaseRenderer();
+          return;
+        }
 
         program = createProgram(gl);
         buffer = gl.createBuffer();
@@ -192,7 +286,11 @@ export default function HomeHeroShader() {
         canvas.addEventListener("webglcontextlost", handleContextLost, { once: true });
         panel.addEventListener("pointermove", handlePointerMove, { passive: true });
         panel.addEventListener("pointerleave", handlePointerLeave);
-        resizeObserver = new ResizeObserver(resize);
+        // Resizing clears the canvas, and this callback runs after the frame's drawing,
+        // so redraw at once; otherwise a resize would show one blank frame.
+        resizeObserver = new ResizeObserver(() => {
+          if (resize() && (isActive || finished)) draw();
+        });
         resizeObserver.observe(canvas);
         resize();
         setReady(true);
@@ -205,7 +303,7 @@ export default function HomeHeroShader() {
     };
 
     const updateActivity = () => {
-      if (isDisposed || hasFailed) return;
+      if (isDisposed || hasFailed || finished) return;
 
       if (reducedMotion) {
         releaseRenderer();

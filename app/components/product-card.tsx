@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { useId } from "react";
 import type { CatalogueProduct } from "../../lib/catalogue";
 import { CatalogueImage } from "./catalogue-image";
+import { Price } from "./price";
 
 function getImage(product: CatalogueProduct) {
   if ("model" in product.images) {
@@ -12,15 +14,7 @@ function getImage(product: CatalogueProduct) {
   return { src: product.images.detail, alt: `Fabric detail image for ${product.name}` };
 }
 
-function formatPrice(amount: number, currency: string) {
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-function getCategoryLabel(product: CatalogueProduct) {
+export function getCategoryLabel(product: CatalogueProduct) {
   switch (product.category) {
     case "mens-ready-to-wear":
       return "Men's ready-to-wear";
@@ -33,35 +27,54 @@ function getCategoryLabel(product: CatalogueProduct) {
   }
 }
 
-export function ProductCard({ product }: { product: CatalogueProduct }) {
+type ProductCardProps = {
+  product: CatalogueProduct;
+  /** Use 3 when the card sits under a section h2, as on the homepage. */
+  headingLevel?: 2 | 3;
+  sizes?: string;
+};
+
+export function ProductCard({ product, headingLevel = 2, sizes }: ProductCardProps) {
   const image = getImage(product);
+  const Heading = headingLevel === 3 ? "h3" : "h2";
+  const category = getCategoryLabel(product);
+  // The link is named by its visible heading, then its visible "View details" cue, so the
+  // accessible name contains the text people see and can say (WCAG 2.5.3 Label in Name).
+  const headingId = useId();
+  const cueId = useId();
 
   return (
-    <article className="h-full overflow-hidden rounded-card border border-border bg-surface shadow-sm">
+    <article className="h-full">
       <Link
         href={`/products/${encodeURIComponent(product.id)}`}
-        aria-label={`View ${product.name} details`}
-        className="group flex h-full flex-col focus-visible:outline-offset-[-3px]"
+        aria-labelledby={`${headingId} ${cueId}`}
+        className="group flex h-full flex-col focus-visible:outline-offset-4"
       >
-        <CatalogueImage key={image.src} src={image.src} alt={image.alt} />
-        <div className="flex flex-1 flex-col p-4 sm:p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-            {getCategoryLabel(product)}
-          </p>
-          <h2 className="mt-2 text-lg font-semibold leading-snug group-hover:text-primary">
-            {product.name}
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-muted">{product.description}</p>
+        <CatalogueImage
+          key={image.src}
+          src={image.src}
+          alt={image.alt}
+          sizes={sizes}
+          swatch={{ colours: product.colours, name: product.name, label: category }}
+          imageClassName="transition-transform duration-[1400ms] ease-[var(--ease-out)] group-hover:scale-[1.045]"
+        />
+        <div className="flex flex-1 flex-col pt-4 sm:pt-5">
+          <p className="eyebrow text-muted">{category}</p>
+          <Heading id={headingId} className="display mt-2 text-[1.45rem] leading-tight sm:text-[1.6rem]">
+            <span className="link-line">{product.name}</span>
+          </Heading>
+          <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted">{product.description}</p>
           {"price" in product ? (
-            <p className="mt-4 text-sm">
-              <span className="font-semibold">Illustrative price:</span>{" "}
-              {formatPrice(product.price.amount, product.price.currency)}
-              <span className="mt-1 block text-xs text-muted">Demonstration only; not a confirmed business price.</span>
+            <p className="mt-3 text-sm">
+              <span className="text-muted">Illustrative price:</span>{" "}
+              <span className="font-medium"><Price amount={product.price.amount} currency={product.price.currency} /></span>
             </p>
-          ) : null}
-          <span className="mt-auto inline-flex min-h-11 items-center pt-5 text-sm font-semibold text-primary">
+          ) : (
+            <p className="mt-3 text-sm text-muted">Current price confirmed on WhatsApp enquiry</p>
+          )}
+          <span id={cueId} className="mt-auto inline-flex min-h-11 items-center gap-2 pt-3 text-[0.6875rem] font-medium uppercase tracking-[0.2em] text-primary">
             View details
-            <span className="sr-only"> for {product.name}</span>
+            <span aria-hidden="true" className="btn-arrow">→</span>
           </span>
         </div>
       </Link>
