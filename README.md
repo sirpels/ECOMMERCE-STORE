@@ -10,21 +10,23 @@ First Production AI Product").
 
 | | |
 |---|---|
-| **Live application (earlier design)** | <https://ecommerce-store-gamma-sable.vercel.app> |
+| **Production (earlier design, still live)** | <https://ecommerce-store-gamma-sable.vercel.app> |
+| **HCF redesign — latest verified Vercel Preview** | <https://ecommerce-store-9s01kgy2o-sirpelz-s-projects.vercel.app> (commit `db263c1`) |
 | **Repository** | <https://github.com/sirpels/ECOMMERCE-STORE> |
+| **Pull request** | [PR #7: `feat/hcfd-redesign` → `main`](https://github.com/sirpels/ECOMMERCE-STORE/pull/7) (open draft, not merged) |
 | **Week 8 submission** | [docs/WEEK-08-SUBMISSION.md](docs/WEEK-08-SUBMISSION.md) |
 | **Deployment checklist and rollback plan** | [docs/DEPLOYMENT-CHECKLIST.md](docs/DEPLOYMENT-CHECKLIST.md) |
 | **FE-10 audit history (November 2026)** | [AUDIT.md](AUDIT.md) |
 
-## Status: production vs redesign
+## Status: production vs redesign (as of 2026-12-23)
 
 | | Source | Status |
 |---|---|---|
-| **Production** | `main` at merge commit `e980478` (PR #6) | Deployed to Vercel on 2026-12-06. Still serves the **earlier design** ("Atelier Placeholder" header, placeholder `/men`, `/women` and `/shoes`). Re-checked on 2026-12-15: `/` and `/api/health` returned HTTP 200. |
-| **HCF redesign** | Branch `feat/hcfd-redesign` | **Not deployed and not merged.** As of 2026-12-15 the redesign, its new tests and these documents are uncommitted working-tree changes, verified locally only. |
+| **Production** | `main` at merge commit `e980478` (PR #6), deployed 2026-12-06 | Live. Still serves the **earlier design** ("Atelier Placeholder" header). On 2026-12-23, `/` returned HTTP 200 and the GitHub Deployments API still listed `e980478` as the latest Production deployment. |
+| **HCF redesign** | Branch `feat/hcfd-redesign`, latest commit `db263c1` | Committed and pushed. CI tests pass. Verified on a **Vercel Preview** deployment. **Not merged and not deployed to production.** |
 
-Until the redesign is committed and merged, cloning `main` gives the earlier
-design.
+Cloning `main` gives the earlier design. Check out `feat/hcfd-redesign` for the
+redesign.
 
 ## The problem and who it is for
 
@@ -65,44 +67,58 @@ WhatsApp.
 - **Accessibility:** skip link, visible focus, polite live region for streamed
   answers, keyboard-operable dialog with focus return.
 
-**Redesign only (not deployed)**
+**Redesign only (on the Preview, not in production)**
 
 - HCF editorial identity: typography, colour tokens, header and footer, and a
   homepage with a hero (decorative WebGL backdrop over a photograph), spotlight,
   selected pieces and an Advisor band. Scroll-reveal animation that never hides
   content above the fold, without JavaScript, or under reduced motion.
-- `/men`, `/women` and `/bags` become filtered catalogue pages; `/shoes` is an
-  honest "not in the catalogue yet" page.
-- Product pages gain a breadcrumb, colour chips, a sticky gallery on desktop and
-  related pieces. The Advisor's text, roles and logic are unchanged.
-- Three performance changes from a Lighthouse audit: the hero image is fetched at
-  high priority, the scroll reveal no longer forces layout on mount, and the hero
-  shader no longer reads the canvas size on every frame.
+- `/men`, `/women` and `/bags` are filtered catalogue pages; `/shoes` is an honest
+  "not in the catalogue yet" page.
+- Product pages have a breadcrumb, colour chips, a sticky gallery on desktop and
+  related pieces.
+- **Hero animation:** runs for at most 5 seconds of on-screen time, then holds its
+  final frame. On software-rendered WebGL (for example GPU-less CI runners) the
+  static hero photograph is shown instead.
+- **Missing photographs:** only 2 of the 60 catalogue image paths have a file.
+  An allowlist (`lib/catalogue/available-images.ts`) lets the page show the
+  accessible colour swatch immediately for the other 58, so missing photos are
+  never requested.
+- **Accessibility fixes from audits:** keyboard focus management (Advisor
+  composer, catalogue search, Bag Studio, mobile menu, reveal on focus); text
+  contrast on the hero caption and swatch cards; link names that include their
+  visible heading and action text for the Studio Tote and Advisor match cards;
+  product-card links named by their visible heading followed by their visible
+  "View details" cue.
+- **Performance fixes from Lighthouse:** high-priority hero image, no forced
+  layout in the scroll reveal or hero shader, static hero on software WebGL, and no
+  unnecessary Inter Latin Extended font download.
 
 ## Technology
 
 | Layer | Choice |
 |---|---|
-| Framework | Next.js 16.4.6 (App Router, Turbopack), React 19.2.8, TypeScript 5.9 |
+| Framework | Next.js 16.4.6 (App Router, Turbopack), React 19.2.8, TypeScript 5 |
 | Styling | Tailwind CSS 4 |
-| AI | Vercel AI SDK `ai` 7.0.143 + `@ai-sdk/google` 4.0.99, model `gemini-3.5-flash-lite` |
+| AI | Vercel AI SDK `ai` 7 + `@ai-sdk/google` 4, model `gemini-3.5-flash-lite` |
 | Validation | Zod (tool inputs and outputs, chat history) |
 | Rate limiting | Upstash Redis + `@upstash/ratelimit` |
 | 3D | three.js / React Three Fiber (Bag Studio only); raw WebGL for the redesign hero |
 | Testing | Vitest 5 + React Testing Library (jsdom), Node test runner, Playwright |
-| CI | GitHub Actions: unit, component, server and E2E tests, lint, build and type check; separate Lighthouse workflow |
+| CI | GitHub Actions: `Tests` (unit, component, server and E2E tests, lint, build and type check) and `FE-10 hosted Lighthouse comparison` |
 | Hosting | Vercel |
 
 ## Local setup
 
-Requirements: Node.js 22 or later (developed on Node 26), npm and Git.
+Requirements: Node.js 22 or later (CI uses Node 22), npm and Git.
 
 ```bash
 git clone https://github.com/sirpels/ECOMMERCE-STORE.git
 cd ECOMMERCE-STORE
+git checkout feat/hcfd-redesign   # the redesign; main is the earlier design
 npm ci
-cp .env.example .env.local     # PowerShell: Copy-Item .env.example .env.local
-npm run dev                    # http://localhost:3000
+cp .env.example .env.local        # PowerShell: Copy-Item .env.example .env.local
+npm run dev                       # http://localhost:3000
 ```
 
 The catalogue, product, Lace and Bag Studio pages work with **no environment
@@ -151,7 +167,7 @@ WhatsApp: lib/whatsapp.ts builds wa.me links (no server involvement)
 | Area | Key files |
 |---|---|
 | Layout and navigation | `app/layout.tsx`, `app/components/site-header.tsx`, `app/components/site-footer.tsx` |
-| Catalogue data and search | `lib/catalogue/data.ts`, `lib/catalogue/types.ts`, `lib/catalogue/search.ts` |
+| Catalogue data and search | `lib/catalogue/data.ts`, `lib/catalogue/types.ts`, `lib/catalogue/search.ts`, `lib/catalogue/available-images.ts` |
 | Listings and details | `app/components/catalogue-listing.tsx`, `product-card.tsx`, `product-detail.tsx`, `catalogue-image.tsx`, `app/products/[id]/page.tsx` |
 | Redesign frames | `app/components/collection-page.tsx`, `catalogue-colours.ts`, `reveal.tsx`, `app/home-hero-shader.tsx` |
 | Advisor UI | `app/advisor/advisor-chat.tsx`, `catalogue-match-result.tsx`, `fabric-guidance-result.tsx`, `error.tsx` |
@@ -198,7 +214,8 @@ model, and why:
 - One tool execution per request, at most two model steps, and tools are disabled
   on the second step, so the model can explain a result but can't loop.
 - Matched products are shown as **trusted cards built from `getProduct()`**, not
-  from model text.
+  from model text. Each card links to its product page with the accessible name
+  "View catalogue details for {product}".
 
 **Safeguards and limits:**
 
@@ -208,14 +225,15 @@ model, and why:
 | Oversized input | 64 KB body; 2,000 characters per customer message; 24 messages and 16,000 characters per conversation; `maxOutputTokens` 512 |
 | Forged history or tool output | History is validated, and catalogue and fabric results are recomputed from source data; unknown tools, forged IDs and malformed parts are rejected |
 | Hallucinated products | Cards come from canonical data; model product text is suppressed beside cards |
-| Provider failure, quota or timeout | 45-second timeout and no automatic retries. Before streaming, a missing key, missing client IP or limiter failure returns 503 `unavailable`; malformed requests return 400, 413 or 415. During streaming, provider errors, quota and timeouts become safe in-chat messages with Retry. Provider errors are not logged. |
+| Provider failure, quota or timeout | 45-second timeout and no automatic retries. Before streaming, a missing key, missing client IP or limiter failure returns 503 `unavailable`; malformed requests return 400, 413 or 415 with only a code such as `ADVISOR_ERROR:validation`. During streaming, provider errors, quota and timeouts become safe in-chat messages with Retry. Provider errors are not logged. |
 | Page-level crash | `app/advisor/error.tsx` shows a safe alert and a retry button, never the internal error |
 | Secrets | `import "server-only"`; no `NEXT_PUBLIC_` keys; development fixtures disabled in production and on Vercel |
 
 **Known AI defect:** catalogue search requires every query word to match exactly,
-so "agbada wedding" finds nothing although `mrw-02 Premium Agbada Set` exists. The
-safeguards behave correctly (nothing is invented), but recall is poor. The fix
-changes grounding logic and has not been made.
+so "agbada wedding" finds nothing although `mrw-02 Premium Agbada Set` exists
+("agbada" alone does find it). The safeguards behave correctly (nothing is
+invented), but recall is poor. The fix changes grounding logic and has not been
+made.
 
 ## Testing
 
@@ -224,55 +242,81 @@ changes grounding logic and has not been made.
 | `npm test` | Vitest component and unit tests (`tests/component/`, jsdom) |
 | `npm run test:coverage` | The same tests with V8 coverage of `app/**` (excluding `app/api/**`) |
 | `npm run test:existing` | Node test runner: Advisor server, history, tool and fabric-guidance safeguards, plus UI checks |
-| `npm run test:e2e` | Playwright (Chromium). Starts `next dev` on port 3101 with the `recovery` fixture and no Gemini key. Needs the Upstash variables, `npx playwright install chromium`, and no other `next dev` running in the same folder. |
+| `npm run test:e2e` | Playwright (Chromium, `tests/e2e/`). Starts `next dev` on port 3101 with the `recovery` fixture and no Gemini key. Covers the skip link, Lace dialog focus return, Bag Studio layout, and an Advisor answer with a Fabric Match result and polite announcements. Needs the Upstash variables, `npx playwright install chromium`, and no other `next dev` running in the same folder. |
 | `npm run lint` | ESLint |
 | `npx tsc --noEmit` | TypeScript |
 | `npm run build` | Production build |
 
-**Latest local results on the redesign (2026-12-15):** 14 test files, **103/103
-tests passing**; coverage **52.99% lines (460/868), 52.16% statements (519/995)**,
-63.18% branches, 58.56% functions; ESLint and TypeScript pass; production build
-succeeds with 27 static pages. E2E tests have **not** been run against the
-redesign. Details and history: [docs/WEEK-08-SUBMISSION.md](docs/WEEK-08-SUBMISSION.md#6-testing-evidence).
+**CI on the latest commit `db263c1` (2026-12-23):** both `Tests` workflow runs
+passed, and every step succeeded: `npm test`, `npm run test:existing`, the Upstash
+connectivity check, `npm run test:e2e`, `npm run lint`, `npm run build` and
+`npx tsc --noEmit`
+([push run 51312293591](https://github.com/sirpels/ECOMMERCE-STORE/actions/runs/51312293591),
+[pull request run 51312300869](https://github.com/sirpels/ECOMMERCE-STORE/actions/runs/51312300869)).
+The number of E2E tests executed was not captured.
+
+**Local results (same application code as `db263c1`, run before it was
+committed):** 21 test files, **211/211 Vitest tests passing**; `test:existing`
+36/36 server tests and 11/11 UI checks; coverage **lines 78.89% (770/976)**,
+statements 76.63% (856/1117), branches 76.45% (669/875), functions 74.72%
+(201/269); ESLint and TypeScript pass; the production build succeeds with 27
+static pages. Details:
+[docs/WEEK-08-SUBMISSION.md](docs/WEEK-08-SUBMISSION.md#6-testing-evidence).
+
+**Lighthouse (CI build, not a live deployment):** the FE-10 workflow on the
+earlier commit `e9aacb4` gave median mobile performance of 89–93 and
+accessibility 100 on Home, Shop, Product, Lace and Advisor. These scores belong
+to `e9aacb4`, not `db263c1`: the FE-10 run on `db263c1` succeeded, but its scores
+have not been inspected. See
+[section 7 of the submission](docs/WEEK-08-SUBMISSION.md#7-performance-and-accessibility)
+for scores and qualifications.
 
 ## Known limitations
 
-- **The redesign is not deployed**, and as of 2026-12-15 it is uncommitted.
-  Production still shows the earlier design.
-- **Lighthouse mobile performance is below the 85 target** for both production
-  and the local redesign. Total Blocking Time is the main cost.
-- **58 of 60 catalogue image paths have no file**, so accessible colour swatches
-  are shown and the missing images return 404s (which also lowers Lighthouse Best
-  Practices). Real product photography is needed.
-- **Accessibility is not claimed as WCAG 2.1 AA conformant.** Product-card links
-  use an `aria-label` that replaces their visible text (WCAG 2.5.3 Label in Name),
-  open in production and the redesign. Production product pages also fail colour
-  contrast (4.46:1); the redesign fixes this but isn't deployed. The redesign's
-  last automated sweep predates its latest changes.
-- **No E2E run on the redesign.** The CI E2E pass applies to production code.
+- **The redesign is not in production.** It is verified on Vercel Previews only;
+  PR #7 is an unmerged draft. Production still serves the earlier design.
+- **Lighthouse scores come from a CI build**, not from the Preview or production.
+  On GPU-less CI runners the homepage shows its static hero image rather than the
+  WebGL animation.
+- **58 of 60 catalogue image paths have no file.** Accessible colour swatches are
+  shown instead. Real product photography is needed. The mrw-01 photographs show a
+  wine colourway while its data says Navy/Olive, pending the owner's confirmation.
+- **WCAG 2.1 AA conformance is not claimed.** axe-core's default WCAG 2.0/2.1 A
+  and AA rules and Lighthouse report no issues on the checked pages, but that is
+  not a full conformance audit. axe's **experimental** Label in Name rule
+  (`label-content-name-mismatch`, off by default) flags links whose name does not
+  contain all of their visible text, such as a card's category, description and
+  price. Product-card links are now named by their visible heading followed by
+  their visible "View details" cue (for example "Classic Senator Set View
+  details"). On the `db263c1` Preview (2026-12-23; Home, Shop, Men, Women, Bags,
+  Fabrics, Lace and a product page at 375 and 1440 px), every card had that name
+  and default axe rules found 0 violations, but the experimental rule **still
+  flags** every product-card link, the five homepage collection links and the
+  Studio Tote link. Whether these flags affect speech-input users has not been tested with
+  speech-recognition software.
+  Production still has the colour-contrast failure on product pages (4.46:1) that
+  the redesign fixes.
+- **Real-phone testing of the redesign's mobile menu has not been done**; mobile
+  checks used a 375 px browser viewport.
 - Catalogue search recall is poor for multi-word queries (see AI integration).
-- mrw-01 is listed as Navy/Olive, but its two photographs show a wine colourway;
-  waiting for the owner to confirm.
 - The hero shader and 3D bag viewer need WebGL and are not covered by the jsdom
   component tests.
-- Physical-device testing is limited to manual checks on one desktop and one phone.
-  Screen-reader testing was Windows Narrator against a local fixture.
+- Monitoring is manual (Vercel logs, Google AI Studio, Upstash console); there are
+  no automated alerts.
 - No checkout, payments, stock, authentication or admin; the catalogue and prices
   are demonstrations.
 
 ## Future improvements
 
-1. Commit the redesign, deploy it to a Vercel preview, complete the deployment
-   checklist, run E2E and a hosted Lighthouse audit, then promote it.
-2. Reduce homepage main-thread work (for example, start the WebGL hero later or
-   not at all on low-power phones) to reach the 85 performance target.
-3. Replace swatch fallbacks with real HCFD photography.
-4. Fix Label in Name by making the product name the link text.
-5. Improve catalogue search recall, then add a small golden set of Advisor
+1. Complete the outstanding checklist items, merge PR #7, promote it to
+   production and smoke-test it, then run a Lighthouse audit of the deployed URL.
+2. Replace swatch fallbacks with real HCFD photography.
+3. Improve catalogue search recall, then add a small golden set of Advisor
    questions run against live Gemini before each release.
+4. Add automated alerts for `/api/chat` errors and rate-limit spikes.
 
 ## AI-assisted development
 
 AI coding assistants were used throughout as pair programmers. Every change was
 reviewed against the repository, tests and stated requirements, and evidence is
-labelled by source (fixture or live Gemini; local, hosted or production).
+labelled by source (fixture or live Gemini; local, CI, Preview or production).
